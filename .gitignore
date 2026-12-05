@@ -1,0 +1,15 @@
+# Data (PTB-XL is downloaded from PhysioNet, never committed)
+data/raw/
+data/processed/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Training outputs (large); commit only small summaries on purpose
+outputs/
+*.pt
+*.pth
+*.onnx
+scratch/

@@ -1,0 +1,26 @@
+[project]
+name = "ecgdetect-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "edgeimpulse>=1.0.20",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "pandas>=2.2,<2.3",
+    "pyserial>=3.5",
+    "scikit-learn>=1.9.1",
+    "tensorflow>=2.22.0",
+    "torch>=2.15.0",
+    "tqdm>=4.70.1",
+    "wfdb>=5.17.0",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

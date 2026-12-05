@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG Edge AI Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning guide for two beginners: calm, clinical, exact
+   IDEA a printed ECG strip on pink chart paper, read left to right like a cardiology report
+   PICTURE hero: three AFIB leads drawing themselves on ECG paper, flowing into an ESP32-S3 that prints "AFIB 94%"
+   COLOUR white ground, ECG-paper pink bands, black trace ink, ECG red accent, ultramarine = the model, copper = hardware
+   TYPE Archivo 800 for titles, Inter for text, JetBrains Mono only in code
+   LAYOUT sticky left menu + one reading column of paper-banded sections; phone: top menu, everything stacks */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#120c0e);--ink:light-dark(#1b1216,#f4ecee);--mute:light-dark(#5c5056,#b9abb0);
+--paper:light-dark(#fff0f2,#21141a);--grid:light-dark(#f2b9c3,#4f2833);--grid2:light-dark(#fadde2,#2f1c22);
+--red:light-dark(#cc1236,#ff6680);--redsoft:light-dark(#ffe1e6,#3d1820);
+--blue:light-dark(#2232c4,#9aa5ff);--bluesoft:light-dark(#e6e8ff,#1c1f45);
+--cu:light-dark(#9a4f00,#ffb366);--cusoft:light-dark(#fff0dd,#33220f);
+--card:light-dark(#ffffff,#1a1115);--soft:light-dark(#f8f3f4,#1b1316);--line:light-dark(#ead8dc,#3b2a30);
+--skin:light-dark(#f4e3e6,#3a2b31);--pcb:light-dark(#1d2a2a,#0b1414);--metal:light-dark(#cfd3d6,#8a9196)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px);font-weight:800}
+h2{font-size:clamp(28px,4vw,40px);font-weight:800}
+h3{font-size:22px;font-weight:600;margin-top:40px}
+p{margin:.4em 0 .8em}
+a{color:var(--blue)}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.layout{grid-template-columns:268px minmax(0,1fr)}}
+nav#nav{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.navbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
+.brand{font:800 18px/1.1 Archivo,sans-serif;display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none}
+.brand svg{width:34px;height:20px;flex:none}
+#navbtn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+#navbtn:focus-visible,a:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#navlist{display:none;list-style:none;margin:0;padding:4px 16px 16px;max-height:70vh;overflow:auto}
+nav.open #navlist{display:block}
+#navlist li{margin:0}
+#navlist .top>a{display:block;font:600 17px/1.25 Archivo,sans-serif;color:var(--ink);text-decoration:none;padding:9px 10px;border-radius:8px}
+#navlist .top>a.on{background:var(--redsoft);color:var(--red)}
+#navlist ul{list-style:none;margin:0 0 6px;padding:0 0 0 12px;border-left:2px solid var(--line);margin-left:12px}
+#navlist ul a{display:block;font-size:14px;color:var(--mute);text-decoration:none;padding:4px 8px}
+#navlist a:hover{color:var(--red)}
+@media(min-width:900px){nav#nav{height:100vh;border-bottom:0;border-right:1px solid var(--line);overflow:auto;background:var(--soft)}
+#navbtn{display:none}#navlist{display:block;max-height:none;padding:0 12px 40px}.navbar{padding:22px 22px 14px}}
+main{min-width:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.in{max-width:1080px;margin:0 auto}
+.paper{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px);background-size:50px 50px,50px 50px,10px 10px,10px 10px}
+.sh{padding-block:clamp(22px,3vw,40px)}
+.sh p{font-size:18px;color:var(--mute);margin:.5em 0 0;max-width:62ch}
+.sh .kick{font:600 15px Inter,sans-serif;color:var(--red);margin:0 0 8px}
+.lead{color:var(--mute);max-width:70ch}
+.hero{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.hero-pic{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}}
+.hero-pic{display:grid;gap:14px}
+.strip{position:relative;background:var(--card);border:1px solid var(--grid);border-radius:12px;overflow:hidden}
+.strip.paper{background-color:var(--paper)}
+.hero-strip{min-height:250px}
+.hero-strip svg{position:absolute;inset:0;width:100%;height:100%}
+.ll{position:absolute;left:10px;font:600 13px Inter,sans-serif;color:var(--mute);background:var(--paper);padding:0 4px;border-radius:4px}
+.trace{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hero-strip .trace{animation:draw 3.2s ease-out both}
+@keyframes draw{from{stroke-dashoffset:1;stroke-dasharray:1}to{stroke-dashoffset:0;stroke-dasharray:1}}
+@media(prefers-reduced-motion:reduce){.hero-strip .trace{animation:none}html{scroll-behavior:auto}}
+.chipbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px}
+.figs div{background:var(--card);padding:12px 14px}
+.figs b{display:block;font:800 clamp(20px,2.6vw,28px)/1.1 Archivo,sans-serif}
+.figs span{font-size:14px;color:var(--mute)}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.grid3{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h4{margin:0 0 4px;font:600 17px/1.25 Archivo,sans-serif}
+.card p{margin:4px 0;font-size:15px}
+.card .tag{display:inline-block;font:700 13px Inter,sans-serif;color:var(--red);background:var(--redsoft);border-radius:6px;padding:1px 7px;margin-bottom:6px}
+.card .tag.b{color:var(--blue);background:var(--bluesoft)}
+.card .tag.c{color:var(--cu);background:var(--cusoft)}
+figure{margin:16px 0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
+svg.d{display:block;width:100%;height:auto;color:var(--ink)}
+svg text{font-family:Inter,sans-serif;fill:currentColor}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll>svg{min-width:640px}
+.split{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media(min-width:760px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.split.wide{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+ul.pts{padding-left:20px;margin:6px 0}ul.pts li{margin:3px 0}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+ol.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--red);color:var(--bg);font:700 14px/28px Inter,sans-serif;text-align:center}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--soft)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.y{color:var(--blue);font-weight:700}.no{color:var(--red);font-weight:700}
+.callout{border-radius:12px;padding:16px 18px;margin:18px 0;border:2px solid var(--red);background:var(--redsoft)}
+.callout h4{margin:0 0 6px;font:800 19px/1.2 Archivo,sans-serif;color:var(--red)}
+.callout.info{border-color:var(--blue);background:var(--bluesoft)}.callout.info h4{color:var(--blue)}
+.callout.hw{border-color:var(--cu);background:var(--cusoft)}.callout.hw h4{color:var(--cu)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:4.2em minmax(0,1fr) 7.2em;gap:10px;align-items:center;font-size:15px}
+.bar .tr{height:22px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;background:var(--red);border-radius:4px}
+.bar .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar b{font-weight:700}
+.trk{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.trk .card{padding:12px}
+.mini{display:block;width:100%;height:80px;margin:8px 0 4px;border-radius:6px}
+.mini-wrap{background-color:var(--paper);background-image:linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px);background-size:12px 12px;border-radius:6px}
+pre{position:relative;background:light-dark(#1b1216,#0a0607);color:#f6eef0;border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;margin:10px 0}
+pre .c{color:#d9a7b2}
+.copy{position:absolute;top:6px;right:6px;font:600 13px Inter,sans-serif;min-height:32px;padding:0 10px;border-radius:7px;border:1px solid #5a4a50;background:#2b1f24;color:#f6eef0;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
+.ctl label{font-weight:600;font-size:15px}
+input[type=range]{width:min(100%,320px);accent-color:var(--red);height:44px}
+input[type=number]{font:16px Inter,sans-serif;width:7em;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.out{font:800 26px/1.1 Archivo,sans-serif;white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:14px;background:var(--soft)}
+.thr{position:relative;height:96px;background:var(--soft);border-radius:10px;margin:10px 0}
+.thr .dot{position:absolute;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%)}
+.thr .pos{background:var(--red);top:30%}
+.thr .neg{border:2px solid var(--mute);background:var(--card);top:70%}
+.thr .line{position:absolute;top:6px;bottom:6px;width:3px;background:var(--blue);transform:translateX(-50%)}
+.thr .ax{position:absolute;bottom:-22px;font-size:13px;color:var(--mute)}
+.route{list-style:none;padding:0;margin:0;position:relative}
+.route li{position:relative;padding:0 0 18px 40px}
+.route li::before{content:"";position:absolute;left:11px;top:8px;bottom:-8px;width:3px;background:var(--cu)}
+.route li:last-child::before{display:none}
+.route li::after{content:"";position:absolute;left:3px;top:4px;width:19px;height:19px;border-radius:50%;background:var(--bg);border:4px solid var(--cu)}
+.route h4{margin:0;font:600 18px/1.3 Archivo,sans-serif}
+.route p{margin:2px 0 4px;color:var(--mute);font-size:15px}
+.tl{list-style:none;padding:0;margin:0;display:grid;gap:0}
+.tl li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.tl .yr{font:800 22px/1.1 Archivo,sans-serif;color:var(--red);white-space:nowrap}
+.tl h4{margin:0;font:600 17px/1.3 Archivo,sans-serif}
+.tl p{margin:2px 0;font-size:15px;color:var(--mute)}
+.dp{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.4em 3.4em;gap:10px;align-items:center;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dp .tk{position:relative;height:18px;background:linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:9.09% 100%}
+.dp .tk i{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%)}
+.dp .n{text-align:right;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:6px 0}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.mem{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.mstack{display:flex;flex-direction:column;gap:3px;margin:10px 0}
+.mstack div{border-radius:6px;padding:7px 10px;font-size:14px;font-weight:600}
+.check{display:grid;gap:6px}
+.check div{display:grid;grid-template-columns:28px 4.6em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:15px}
+.box{width:22px;height:22px;border-radius:5px;border:2px solid var(--mute);display:grid;place-items:center}
+.box.on{background:var(--red);border-color:var(--red)}
+.box.on::after{content:"";width:10px;height:5px;border:3px solid var(--bg);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.pb{height:10px;background:var(--soft);border-radius:4px;overflow:hidden}.pb i{display:block;height:100%;background:var(--red)}
+.fd{background:var(--bluesoft);color:var(--blue);border-radius:6px;text-align:center;padding:14px 0;font:800 18px Archivo,sans-serif}
+.src{columns:2 320px;column-gap:28px;font-size:14px;padding-left:18px}
+.src li{break-inside:avoid;margin:0 0 6px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 10px;text-align:left;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600}.stack td:first-child{font-size:15px}.stack td:first-child::before{content:none}.stack td:first-child{display:block}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.bar{grid-template-columns:3.6em minmax(0,1fr) 6em;font-size:14px}.dp{grid-template-columns:6.6em minmax(0,1fr) 3em 3em;font-size:13px}h3{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="nav" aria-label="Sections">
+ <div class="navbar">
+  <a class="brand" href="#top"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M0 12h8l3-8 4 14 3-12 2 6h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" style="color:var(--red)"/></svg>ECG Edge AI</a>
+  <button id="navbtn" aria-expanded="false" aria-controls="navlist">Sections</button>
+ </div>
+ <ol id="navlist">
+  <li class="top"><a href="#basics">ECG basics</a><ul><li><a href="#rec">How it is recorded</a></li><li><a href="#path">Electrical path</a></li><li><a href="#beat">Anatomy of a beat</a></li><li><a href="#rate">Heart rate</a></li><li><a href="#sampling">Sampling</a></li></ul></li>
+  <li class="top"><a href="#data">PTB-XL dataset</a><ul><li><a href="#ptbxl">At a glance</a></li><li><a href="#files">Files</a></li><li><a href="#labels">Labels</a></li><li><a href="#folds">Folds</a></li><li><a href="#classes">Class counts</a></li></ul></li>
+  <li class="top"><a href="#predict">What we predict</a><ul><li><a href="#multilabel">Multi-label</a></li><li><a href="#tracka">Track A</a></li><li><a href="#trackb">Track B</a></li><li><a href="#metrics">AUROC and F1</a></li></ul></li>
+  <li class="top"><a href="#uses">Real-life impact</a><ul><li><a href="#cases">Use cases</a></li><li><a href="#edge">Edge vs cloud</a></li><li><a href="#afib">Why AFib matters</a></li><li><a href="#notmed">Not a medical device</a></li></ul></li>
+  <li class="top"><a href="#model">The AI model</a><ul><li><a href="#features">Features</a></li><li><a href="#archs">Architectures</a></li><li><a href="#sota">Benchmark numbers</a></li><li><a href="#plan">Our plan</a></li><li><a href="#distill">Distillation</a></li><li><a href="#heads">Two heads</a></li><li><a href="#robust">Robust training</a></li></ul></li>
+  <li class="top"><a href="#esp">ESP32-S3 deployment</a><ul><li><a href="#chip">The chip</a></li><li><a href="#memory">Memory budget</a></li><li><a href="#arena">Tensor arena</a></li><li><a href="#quant">int8 quantization</a></li><li><a href="#toolchain">Toolchain</a></li><li><a href="#alts">Alternatives and tools</a></li></ul></li>
+  <li class="top"><a href="#ei">Edge Impulse or own pipeline</a></li>
+  <li class="top"><a href="#sensors">Real sensors</a><ul><li><a href="#sensortable">Comparison</a></li><li><a href="#leadgap">12 leads vs 1 lead</a></li></ul></li>
+  <li class="top"><a href="#timeline">State of the art</a></li>
+  <li class="top"><a href="#glance">Project at a glance</a><ul><li><a href="#arch">Architecture</a></li><li><a href="#rules">Rules that disqualify</a></li></ul></li>
+  <li class="top"><a href="#sources">Sources</a></li>
+ </ol>
+</nav>
+
+<main>
+<!-- HERO -->
+<section id="top" class="band paper">
+ <div class="in hero">
+  <div>
+   <p class="sh kick" style="padding:0;margin:0 0 8px">ARC'26 · ECGDetect-AI · finals 17 Dec 2026</p>
+   <h1>ECG Edge AI Guide</h1>
+   <p class="lead" style="font-size:18px;color:var(--ink)">How a 10-second heart recording becomes 12,000 numbers, how a model reads them, and how a tiny copy of that model runs on an ESP32-S3.</p>
+  </div>
+  <div class="hero-pic">
+   <div class="strip paper hero-strip" role="img" aria-label="Three ECG leads in atrial fibrillation: irregular beats and no P waves">
+    <svg id="hero" viewBox="0 0 600 270" preserveAspectRatio="none"></svg>
+    <span class="ll" style="top:8px">Lead I</span><span class="ll" style="top:36%">Lead II</span><span class="ll" style="top:69%">V1</span>
+   </div>
+   <div class="chipbox">
+    <svg class="d" viewBox="0 0 340 250" role="img" aria-label="An ESP32-S3 board receives the ECG and the serial monitor prints AFIB 94 percent">
+     <defs><pattern id="pins" width="12" height="10" patternUnits="userSpaceOnUse"><rect x="3" y="1" width="6" height="8" rx="1" fill="var(--metal)"/></pattern>
+     <marker id="ah0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cu)"/></marker></defs>
+     <text x="10" y="20" font-size="14" font-weight="600">ESP32-S3 board</text>
+     <rect x="10" y="34" width="190" height="150" rx="10" fill="var(--pcb)"/>
+     <rect x="22" y="38" width="166" height="10" fill="url(#pins)"/><rect x="22" y="170" width="166" height="10" fill="url(#pins)"/>
+     <rect x="36" y="62" width="96" height="94" rx="4" fill="var(--metal)"/>
+     <rect x="36" y="62" width="96" height="94" rx="4" fill="none" stroke="#fff" stroke-opacity=".5"/>
+     <text x="84" y="104" font-size="14" font-weight="700" text-anchor="middle" style="fill:#1b1216">ESP32-S3</text>
+     <text x="84" y="122" font-size="11" text-anchor="middle" style="fill:#1b1216">int8 model</text>
+     <rect x="146" y="88" width="40" height="40" rx="3" fill="#0d1616" stroke="var(--metal)"/>
+     <text x="166" y="112" font-size="9" text-anchor="middle" style="fill:#cfd3d6">USB</text>
+     <rect x="0" y="96" width="14" height="24" rx="3" fill="var(--metal)"/>
+     <path d="M200 110 C225 110 225 110 238 110" stroke="var(--cu)" stroke-width="3" fill="none" marker-end="url(#ah0)"/>
+     <text x="270" y="74" font-size="12" text-anchor="middle" fill="var(--mute)">serial monitor</text>
+     <rect x="242" y="82" width="94" height="96" rx="8" fill="#140b0e"/>
+     <text x="289" y="116" font-size="22" font-weight="800" text-anchor="middle" style="fill:#ff6680">AFIB</text>
+     <text x="289" y="142" font-size="20" font-weight="800" text-anchor="middle" style="fill:#ffffff">94%</text>
+     <text x="289" y="164" font-size="11" text-anchor="middle" style="fill:#b9abb0">SR 3%</text>
+     <text x="10" y="210" font-size="13" fill="var(--mute)">Laptop replays a real PTB-XL ECG over USB;</text>
+     <text x="10" y="228" font-size="13" fill="var(--mute)">the chip runs the model and prints the answer.</text>
+    </svg>
+   </div>
+  </div>
+  <div class="figs">
+   <div><b>21,799</b><span>ECGs in PTB-XL</span></div>
+   <div><b>12,000</b><span>numbers per ECG (12 leads × 1,000)</span></div>
+   <div><b>5 + 5</b><span>labels: Track A + Track B</span></div>
+   <div><b>512 KB</b><span>on-chip SRAM on ESP32-S3</span></div>
+  </div>
+  <p style="font-size:14px;color:var(--mute);margin:0">A research and education prototype, not a medical device. Facts marked “approx.” could not be fully verified.</p>
+ </div>
+</section>
+
+<!-- 1 BASICS -->
+<section id="basics">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 1</p><h2>ECG basics</h2><p>What the machine measures, and how to read one heartbeat.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+
+ <h3 id="rec">How an ECG is recorded</h3>
+ <p class="lead">Sticky electrodes pick up tiny voltages (about 1 mV) that the heart makes on the skin. 10 electrodes give 12 “views” called leads.</p>
+ <div class="split wide">
+  <figure style="margin:0">
+   <svg class="d" viewBox="0 0 360 440" role="img" aria-label="Body outline with 4 limb electrodes and 6 chest electrodes V1 to V6, and the Einthoven triangle for leads I, II and III" style="max-width:420px;margin:auto">
+    <g stroke="var(--skin)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+     <path d="M128 106 L86 190 L76 246" stroke-width="24"/><path d="M232 106 L274 190 L284 246" stroke-width="24"/>
+     <path d="M152 250 L144 414" stroke-width="30"/><path d="M208 250 L216 414" stroke-width="30"/></g>
+    <rect x="168" y="76" width="24" height="24" fill="var(--skin)"/>
+    <circle cx="180" cy="50" r="30" fill="var(--skin)"/>
+    <path d="M122 100 Q180 88 238 100 L248 252 Q180 270 112 252 Z" fill="var(--skin)" stroke="var(--line)"/>
+    <path d="M196 140 c-10 -14 -30 -4 -22 12 l22 22 l22 -22 c8 -16 -12 -26 -22 -12z" fill="var(--red)" opacity=".25"/>
+    <g stroke="var(--mute)" stroke-dasharray="5 5" stroke-width="1.5"><line x1="76" y1="246" x2="284" y2="246"/><line x1="76" y1="246" x2="216" y2="410"/><line x1="284" y1="246" x2="216" y2="410"/></g>
+    <g font-size="13" font-weight="700" fill="var(--mute)"><text x="180" y="238" text-anchor="middle">I</text><text x="118" y="334" text-anchor="end">II</text><text x="262" y="334">III</text></g>
+    <g fill="var(--red)" stroke="var(--bg)" stroke-width="2"><circle cx="76" cy="246" r="9"/><circle cx="284" cy="246" r="9"/><circle cx="144" cy="410" r="9" fill="var(--mute)"/><circle cx="216" cy="410" r="9"/></g>
+    <g font-size="13" font-weight="600"><text x="62" y="250" text-anchor="end">RA</text><text x="298" y="250">LA</text><text x="130" y="436" text-anchor="end">RL (ground)</text><text x="230" y="436">LL</text></g>
+    <g fill="var(--blue)" stroke="var(--bg)" stroke-width="1.5"><circle cx="170" cy="150" r="8"/><circle cx="190" cy="150" r="8"/><circle cx="199" cy="166" r="8"/><circle cx="210" cy="182" r="8"/><circle cx="227" cy="184" r="8"/><circle cx="244" cy="188" r="8"/></g>
+    <g font-size="9" font-weight="700" text-anchor="middle" style="fill:var(--bg)"><text x="170" y="153">1</text><text x="190" y="153">2</text><text x="199" y="169">3</text><text x="210" y="185">4</text><text x="227" y="187">5</text><text x="244" y="191">6</text></g>
+    <text x="300" y="150" font-size="13" font-weight="600" fill="var(--blue)">V1–V6</text>
+    <text x="300" y="166" font-size="12" fill="var(--mute)">chest</text>
+    <line x1="296" y1="154" x2="254" y2="182" stroke="var(--blue)"/>
+   </svg>
+   <figcaption>Patient seen from the front (their right = your left). Red: limb electrodes. Blue: chest electrodes V1–V6. Dashed: the triangle behind leads I, II, III.</figcaption>
+  </figure>
+  <div>
+   <div class="tbl"><table>
+    <thead><tr><th>Group</th><th>Leads</th><th>Made from</th></tr></thead>
+    <tbody>
+     <tr><td>Limb leads</td><td><b>I, II, III</b></td><td>difference between two limb electrodes (I = LA − RA)</td></tr>
+     <tr><td>Augmented limb</td><td><b>aVR, aVL, aVF</b></td><td>one limb vs the average of the others</td></tr>
+     <tr><td>Chest (precordial)</td><td><b>V1–V6</b></td><td>each chest electrode vs a central reference</td></tr>
+    </tbody></table></div>
+   <ul class="pts">
+    <li><b>4 limb + 6 chest = 10 electrodes</b> → 12 leads.</li>
+    <li>Limb leads look at the heart from the front (up/down, left/right).</li>
+    <li>Chest leads look from V1 (right of breastbone) around to V6 (left side, under the armpit).</li>
+    <li>V1: 4th rib gap, right of sternum · V2: mirror on the left · V4: 5th gap, mid-collarbone · V6: same level, mid-armpit · V3, V5 in between.</li>
+    <li>Each lead = one row of numbers in our data.</li>
+   </ul>
+  </div>
+ </div>
+
+ <h3 id="path">The heart’s electrical path</h3>
+ <p class="lead">Each beat is an electrical wave that travels a fixed route. Every bump on the ECG is one step of this route.</p>
+ <div class="split wide">
+  <figure style="margin:0">
+   <svg class="d" viewBox="0 0 420 330" role="img" aria-label="Heart with conduction path: SA node, atria, AV node, bundle of His, left and right bundle branches, Purkinje fibers" style="max-width:480px;margin:auto">
+    <defs><marker id="ah1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>
+    <path d="M210 60 C170 20 90 30 80 100 C70 170 130 240 210 310 C290 240 350 170 340 100 C330 30 250 20 210 60 Z" fill="var(--redsoft)" stroke="var(--red)" stroke-width="2"/>
+    <path d="M92 150 L328 150" stroke="var(--red)" stroke-opacity=".35" stroke-width="2"/>
+    <path d="M210 62 L210 300" stroke="var(--red)" stroke-opacity=".35" stroke-width="2"/>
+    <g font-size="12" fill="var(--mute)" text-anchor="middle"><text x="150" y="141">Right atrium</text><text x="272" y="122">Left atrium</text><text x="160" y="190">Right</text><text x="160" y="205">ventricle</text><text x="262" y="190">Left</text><text x="262" y="205">ventricle</text></g>
+    <g fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="4 4"><path d="M120 80 Q106 104 112 126" marker-end="url(#ah1)"/><path d="M134 66 Q200 50 262 82" marker-end="url(#ah1)"/><path d="M132 78 Q190 100 196 142" marker-end="url(#ah1)"/></g>
+    <g fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"><path d="M210 152 L210 176"/><path d="M210 176 L222 200 L226 270"/><path d="M210 176 L198 200 L194 270"/></g>
+    <g fill="none" stroke="var(--ink)" stroke-width="1.5"><path d="M226 270 Q250 250 290 200"/><path d="M226 270 Q275 262 312 176"/><path d="M194 270 Q170 250 130 200"/><path d="M194 270 Q145 262 108 176"/></g>
+    <circle cx="124" cy="72" r="8" fill="var(--red)"/><circle cx="202" cy="152" r="7" fill="var(--ink)"/>
+    <g font-size="12" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
+     <circle cx="100" cy="60" r="11" fill="var(--blue)"/><text x="100" y="64">1</text>
+     <circle cx="300" cy="70" r="11" fill="var(--blue)"/><text x="300" y="74">2</text>
+     <circle cx="178" cy="150" r="11" fill="var(--blue)"/><text x="178" y="154">3</text>
+     <circle cx="240" cy="170" r="11" fill="var(--blue)"/><text x="240" y="174">4</text>
+     <circle cx="330" cy="200" r="11" fill="var(--blue)"/><text x="330" y="204">5</text></g>
+    <g font-size="12" font-weight="600"><text x="30" y="40">SA node</text><text x="16" y="160">AV node</text><text x="300" y="300">Purkinje</text></g>
+    <path d="M62 158 L192 154" stroke="var(--mute)" stroke-width="1"/>
+   </svg>
+   <figcaption>Numbers = order of events. Dashed red = the wave spreading over the atria.</figcaption>
+  </figure>
+  <ol class="steps">
+   <li><div><b>SA node fires</b> — the natural pacemaker. Starts every normal beat (that is “sinus” rhythm).</div></li>
+   <li><div><b>Atria depolarise</b> → <b>P wave</b> on the ECG.</div></li>
+   <li><div><b>AV node waits</b> a moment so the atria can empty → flat <b>PR segment</b>.</div></li>
+   <li><div><b>Bundle of His → left and right bundle branches</b> carry the wave down the septum → <b>QRS complex</b> starts. A blocked branch makes QRS wide (class CD).</div></li>
+   <li><div><b>Purkinje fibers</b> spread it through the ventricle walls → ventricles squeeze. Then they recover → <b>T wave</b>.</div></li>
+  </ol>
+ </div>
+
+ <h3 id="beat">Anatomy of one beat</h3>
+ <p class="lead">Two normal beats on ECG paper, 0.8 s apart. Brackets show the intervals doctors (and our features) measure.</p>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 760 320" role="img" aria-label="Two annotated ECG beats with P, Q, R, S, T waves, PR interval, QRS duration, ST segment, QT interval and RR interval">
+   <defs><pattern id="gs" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="var(--grid2)"/></pattern>
+   <pattern id="gb" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="var(--grid)"/></pattern></defs>
+   <rect width="760" height="320" fill="var(--paper)"/><rect width="760" height="320" fill="url(#gs)"/><rect width="760" height="320" fill="url(#gb)"/>
+   <path d="M224 70V38M544 70V38" stroke="var(--blue)" stroke-dasharray="3 4"/>
+   <path d="M224 42V34H544V42" fill="none" stroke="var(--blue)" stroke-width="2"/>
+   <text x="384" y="26" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)">RR = 0.80 s → 75 bpm</text>
+   <path class="trace" style="stroke-width:2.4" d="M0,190 L140,190 C144,170 168,170 172,190 L208,190 L214,200 L224,70 L234,215 L242,190 L282,190 C296,150 346,150 360,190 L460,190 C464,170 488,170 492,190 L528,190 L534,200 L544,70 L554,215 L562,190 L602,190 C616,150 666,150 680,190 L760,190"/>
+   <g font-size="15" font-weight="700" text-anchor="middle" fill="var(--red)"><text x="156" y="164">P</text><text x="204" y="216">Q</text><text x="224" y="62">R</text><text x="246" y="230">S</text><text x="321" y="148">T</text></g>
+   <g fill="none" stroke="var(--ink)" stroke-width="1.5">
+    <path d="M140 238V244H208V238"/><path d="M242 238V244H282V238"/><path d="M208 264V270H242V264"/><path d="M208 290V296H360V290"/></g>
+   <g font-size="12" font-weight="600" text-anchor="middle">
+    <text x="174" y="258">PR 0.17 s</text><text x="262" y="258">ST</text><text x="225" y="284">QRS 0.085 s</text><text x="284" y="310">QT 0.38 s</text></g>
+   <text x="410" y="215" font-size="12" text-anchor="middle" fill="var(--mute)">rest (TP)</text>
+  </svg>
+  </div>
+  <figcaption>Small box = 0.04 s, big box = 0.2 s (standard paper speed 25 mm/s, drawn to scale here). Numbers are a textbook-normal example.</figcaption>
+ </figure>
+ <div class="tbl"><table>
+  <thead><tr><th>Part</th><th>What happens in the heart</th><th class="n">Typical normal (adult)</th></tr></thead>
+  <tbody>
+   <tr><td><b>P wave</b></td><td>atria depolarise</td><td class="n">&lt; 0.12 s</td></tr>
+   <tr><td><b>PR interval</b></td><td>start of P → start of QRS (AV-node delay)</td><td class="n">0.12–0.20 s</td></tr>
+   <tr><td><b>QRS</b></td><td>ventricles depolarise (fast, big)</td><td class="n">≤ 0.10 s (≥ 0.12 s = wide)</td></tr>
+   <tr><td><b>ST segment</b></td><td>ventricles fully active; should sit on the baseline</td><td class="n">flat; up/down = MI / STTC clue</td></tr>
+   <tr><td><b>T wave</b></td><td>ventricles recover (repolarise)</td><td class="n">upright in most leads</td></tr>
+   <tr><td><b>QT</b></td><td>whole ventricular cycle; shortens as heart rate rises</td><td class="n">QTc ≈ 0.35–0.46 s</td></tr>
+   <tr><td><b>RR</b></td><td>time between two R peaks = one beat</td><td class="n">0.6–1.0 s (60–100 bpm)</td></tr>
+  </tbody></table></div>
+ <p style="font-size:14px;color:var(--mute)">Cut-offs differ slightly between textbooks (e.g. QRS ≤ 0.10 s vs ≤ 0.12 s; QTc depends on sex and formula).</p>
+
+ <h3 id="rate">Heart rate from RR</h3>
+ <div class="split">
+  <div class="card">
+   <p style="font:800 28px/1.2 Archivo,sans-serif;margin:0">HR = 60 / RR</p>
+   <p>RR in seconds, HR in beats per minute.</p>
+   <div class="tbl" style="margin-top:8px"><table><thead><tr><th class="n">RR</th><th class="n">HR</th><th>Name (if sinus)</th></tr></thead><tbody>
+    <tr><td class="n">0.80 s</td><td class="n">60 / 0.8 = 75</td><td>normal</td></tr>
+    <tr><td class="n">1.25 s</td><td class="n">48</td><td>bradycardia (SBRAD, &lt; 60)</td></tr>
+    <tr><td class="n">0.50 s</td><td class="n">120</td><td>tachycardia (STACH, &gt; 100)</td></tr></tbody></table></div>
+  </div>
+  <div class="card">
+   <div class="ctl"><label for="rr">RR interval</label><input id="rr" type="range" min="0.3" max="2" step="0.05" value="0.8"><span class="out" id="rr-out">0.80 s</span></div>
+   <p style="margin:0"><span class="out" id="hr-out">75 bpm</span> <span class="pill" id="hr-tag">normal</span></p>
+   <div class="mini-wrap"><svg id="hr-svg" class="mini" viewBox="0 0 300 80" preserveAspectRatio="none" aria-label="ECG strip at the chosen heart rate"><path class="trace"/></svg></div>
+   <p style="font-size:13px;color:var(--mute);margin:0">4-second strip. Drag to see the beats crowd together or spread out.</p>
+  </div>
+ </div>
+
+ <h3 id="sampling">Sampling: from curve to numbers</h3>
+ <p class="lead">The recorder measures the voltage many times per second. PTB-XL gives each ECG at 100 Hz and 500 Hz; we use 100 Hz.</p>
+ <figure>
+  <div class="mini-wrap" style="padding:4px"><svg id="samp" class="d" viewBox="0 0 600 170" role="img" aria-label="One second of ECG with 100 sample dots"></svg></div>
+  <figcaption>One second of lead II. Each dot is one stored number (100 per second at 100 Hz).</figcaption>
+ </figure>
+ <div class="grid3">
+  <div class="card"><span class="tag">per lead</span><p style="font:800 24px/1.2 Archivo,sans-serif;margin:4px 0">10 s × 100 Hz = 1,000</p><p>numbers per lead</p></div>
+  <div class="card"><span class="tag">per record</span><p style="font:800 24px/1.2 Archivo,sans-serif;margin:4px 0">12 × 1,000 = 12,000</p><p>numbers per ECG → array shape <code>(1000, 12)</code></p></div>
+  <div class="card"><span class="tag b">whole dataset</span><p style="font:800 24px/1.2 Archivo,sans-serif;margin:4px 0">21,799 × 1000 × 12</p><p>≈ 262 M numbers ≈ 1.05 GB as float32 (our <code>X100.npy</code>)</p></div>
+  <div class="card"><span class="tag c">on the chip</span><p style="font:800 24px/1.2 Archivo,sans-serif;margin:4px 0">12,000 bytes</p><p>one ECG as int8 (1 byte each) = 12 KB input buffer. At 500 Hz it would be 60,000.</p></div>
+ </div>
+ </div></div>
+</section>
+
+<!-- 2 DATA -->
+<section id="data">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 2</p><h2>The dataset: PTB-XL v1.0.3</h2><p>The largest open 12-lead ECG set with cardiologist labels, free under CC BY 4.0.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="ptbxl" style="margin-top:8px">At a glance</h3>
+ <div class="figs">
+  <div><b>21,799</b><span>12-lead records</span></div>
+  <div><b>18,869</b><span>patients</span></div>
+  <div><b>10 s</b><span>per record</span></div>
+  <div><b>100 / 500 Hz</b><span>two versions</span></div>
+  <div><b>1989–1996</b><span>recorded (Oct 89 – Jun 96)</span></div>
+ </div>
+ <div class="grid3" style="margin-top:14px">
+  <div class="card"><span class="tag">collected</span><p>Recorded with <b>Schiller AG</b> devices over almost 7 years; published by PTB (Germany) via PhysioNet; paper: Wagner et al., <i>Scientific Data</i> 2020.</p></div>
+  <div class="card"><span class="tag">annotated</span><p>Each report written by a cardiologist or the device’s automatic reading, converted to SCP-ECG codes. Up to <b>two cardiologists</b> per record; many got a second opinion. A technical expert checked signal quality.</p></div>
+  <div class="card"><span class="tag">format</span><p><b>WFDB</b>: a <code>.hea</code> text header + <code>.dat</code> binary signal, 16-bit, 1 µV per unit. Read it in Python with the <code>wfdb</code> package.</p></div>
+ </div>
+
+ <h3 id="files">What is in the download</h3>
+ <div class="split">
+  <figure style="margin:0">
+   <svg class="d" viewBox="0 0 420 250" role="img" aria-label="Folder tree of PTB-XL">
+    <g font-size="14" font-family="JetBrains Mono, monospace">
+     <text x="10" y="24" font-weight="700">ptb-xl/</text>
+     <path d="M20 32V222M20 62H40M20 100H40M20 160H40M20 220H40" stroke="var(--line)" stroke-width="2" fill="none"/>
+     <text x="46" y="66" fill="var(--red)" font-weight="700">ptbxl_database.csv</text>
+     <text x="46" y="104" fill="var(--blue)" font-weight="700">scp_statements.csv</text>
+     <text x="46" y="164" font-weight="700">records100/</text><text x="46" y="182" font-size="12" fill="var(--mute)">00000/00001_lr.hea + .dat …</text>
+     <text x="46" y="224" font-weight="700">records500/</text><text x="46" y="242" font-size="12" fill="var(--mute)">00000/00001_hr.hea + .dat …</text>
+    </g>
+   </svg>
+  </figure>
+  <div class="tbl"><table><thead><tr><th>File</th><th>One row =</th><th>Key columns</th></tr></thead><tbody>
+   <tr><td><code>ptbxl_database.csv</code></td><td>one ECG</td><td><code>ecg_id</code>, <code>scp_codes</code>, <code>strat_fold</code>, file paths (also age/sex: <b>not allowed</b> as model input)</td></tr>
+   <tr><td><code>scp_statements.csv</code></td><td>one SCP code</td><td>description, <code>diagnostic_class</code> (→ superclass), <code>rhythm</code> flag</td></tr>
+   <tr><td><code>records100/</code></td><td>signal files</td><td>1,000 samples × 12 leads (we use these)</td></tr>
+   <tr><td><code>records500/</code></td><td>signal files</td><td>5,000 samples × 12 leads</td></tr>
+  </tbody></table></div>
+ </div>
+
+ <h3 id="labels">From report to label</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 760 150" role="img" aria-label="Label pipeline: SCP codes with likelihoods are mapped to superclasses and rhythm labels">
+   <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5"><rect x="6" y="30" width="200" height="90" rx="10"/><rect x="280" y="30" width="200" height="90" rx="10"/><rect x="554" y="10" width="200" height="56" rx="10"/><rect x="554" y="84" width="200" height="56" rx="10"/></g>
+   <g font-size="13"><text x="20" y="54" font-weight="700">scp_codes (one record)</text><text x="20" y="78" font-family="JetBrains Mono, monospace" font-size="12">{'IMI': 100,</text><text x="20" y="96" font-family="JetBrains Mono, monospace" font-size="12"> 'SR': 0}</text>
+   <text x="294" y="54" font-weight="700">look up each code in</text><text x="294" y="74">scp_statements.csv</text><text x="294" y="96" fill="var(--mute)">IMI → class MI</text><text x="294" y="112" fill="var(--mute)">SR → rhythm SR</text>
+   <text x="568" y="34" font-weight="700" fill="var(--red)">Track A: MI = 1</text><text x="568" y="54" fill="var(--mute)">others = 0</text>
+   <text x="568" y="108" font-weight="700" fill="var(--blue)">Track B: SR = 1</text><text x="568" y="128" fill="var(--mute)">others = 0</text></g>
+   <path d="M210 75H274" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah2)"/><path d="M484 66L548 40" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah2)"/><path d="M484 86L548 110" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah2)"/>
+  </svg></div>
+  <figcaption>Each code carries a likelihood in % (0–100). Illustrative record. Rhythm codes often carry 0: the benchmark convention counts any listed code; check how the challenge builds labels.</figcaption>
+ </figure>
+
+ <h3 id="folds">The 10 folds</h3>
+ <p class="lead">Records are split into 10 groups; all ECGs of one patient sit in the same fold, so the model never sees a test patient during training.</p>
+ <figure>
+  <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px" role="img" aria-label="Folds 1 to 8 train, 9 validation, 10 test">
+   <div class="fd">1</div><div class="fd">2</div><div class="fd">3</div><div class="fd">4</div><div class="fd">5</div><div class="fd">6</div><div class="fd">7</div><div class="fd">8</div>
+   <div style="background:var(--cusoft);color:var(--cu);border:2px solid var(--cu);border-radius:6px;text-align:center;padding:12px 0;font:800 18px Archivo,sans-serif">9</div>
+   <div style="background:var(--redsoft);color:var(--red);border:2px solid var(--red);border-radius:6px;text-align:center;padding:12px 0;font:800 18px Archivo,sans-serif">10</div>
+  </div>
+  <div class="key" style="margin-top:10px"><span><i style="background:var(--blue)"></i>1–8 train</span><span><i style="background:var(--cu)"></i>9 validation: early stopping, Track B thresholds</span><span><i style="background:var(--red)"></i>10 test: never train or tune on its labels</span></div>
+  <figcaption>Folds 9 and 10 had at least one human check of the labels, so they are the cleanest.</figcaption>
+ </figure>
+
+ <h3 id="classes">How many of each superclass</h3>
+ <div class="split wide">
+  <div class="bars" id="clsbars" role="img" aria-label="Superclass counts: NORM 9514, MI 5469, STTC 5235, CD 4898, HYP 2649"></div>
+  <div class="callout info" style="margin:0"><h4>Counts add up to 27,765</h4><p>That is more than 21,799 records, because one ECG can have several labels (e.g. MI + CD). NORM is the biggest; HYP is the rarest (≈12%), so it is the hardest to learn.</p></div>
+ </div>
+ </div></div>
+</section>
+
+<!-- 3 PREDICT -->
+<section id="predict">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 3</p><h2>What the model predicts</h2><p>Ten yes/no questions per ECG, scored two different ways.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="multilabel" style="margin-top:8px">Multi-label = a checklist, not a single choice</h3>
+ <div class="split">
+  <div class="card"><h4>Multi-class (not us)</h4><p>“Pick exactly one.” Softmax: probabilities add up to 100%.</p>
+   <div class="check" style="margin-top:8px"><div><span class="box" style="border-radius:50%"></span><b>NORM</b><span>one answer only</span></div><div><span class="box on" style="border-radius:50%"></span><b>MI</b><span>…so CD would be lost</span></div></div></div>
+  <div class="card"><h4>Multi-label (us)</h4><p>“Tick every box that applies.” One sigmoid per class, each 0–1, independent.</p>
+   <div class="check" id="chk" style="margin-top:8px"></div></div>
+ </div>
+
+ <h3 id="tracka">Track A: 5 diagnostic superclasses</h3>
+ <p class="lead">Output 5 probabilities per ECG. Scored by <b>macro AUROC</b>. Stylised single-lead sketches, not real patients.</p>
+ <div class="trk" id="trackA"></div>
+
+ <h3 id="trackb">Track B: 5 rhythms</h3>
+ <p class="lead">Output 5 probabilities; a threshold per class (chosen on fold 9) turns them into yes/no. Scored by <b>macro F1</b>.</p>
+ <div class="trk" id="trackB"></div>
+
+ <h3 id="metrics">The two scores, visually</h3>
+ <div class="split">
+  <div class="card">
+   <h4>AUROC: is the ranking right?</h4>
+   <p>Sort ECGs by the model’s AFIB score. AUROC = chance that a random <b style="color:var(--red)">real AFIB</b> scores higher than a random <b>non-AFIB</b>.</p>
+   <svg class="d" viewBox="0 0 300 200" role="img" aria-label="ROC curves: random model 0.5, good model about 0.9, perfect 1.0" style="max-width:340px">
+    <rect x="40" y="10" width="180" height="160" fill="var(--soft)"/>
+    <path d="M40 170L220 10" stroke="var(--mute)" stroke-dasharray="5 5"/>
+    <path d="M40 170 C50 60 90 25 220 10" fill="none" stroke="var(--red)" stroke-width="3"/>
+    <path d="M40 170V10H220" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="2 4"/>
+    <g font-size="12"><text x="130" y="190" text-anchor="middle">false alarms →</text><text x="30" y="96" text-anchor="middle" transform="rotate(-90 30 96)">caught ↑</text>
+    <text x="228" y="16" fill="var(--blue)">1.0 perfect</text><text x="228" y="60" fill="var(--red)">≈0.9 good</text><text x="228" y="130" fill="var(--mute)">0.5 coin</text></g>
+   </svg>
+   <p style="font-size:14px;color:var(--mute)">No threshold needed. Macro = average of the 5 class AUROCs, each class counts the same.</p>
+  </div>
+  <div class="card">
+   <h4>F1: are the yes/no decisions right?</h4>
+   <p>Move the threshold. Dots above it count as “AFIB = yes”.</p>
+   <div class="thr" id="thr" aria-label="Scores of 6 AFIB and 8 non-AFIB ECGs on a 0 to 1 axis with a movable threshold"></div>
+   <div class="ctl" style="margin-top:28px"><label for="th">Threshold</label><input id="th" type="range" min="0" max="1" step="0.01" value="0.5"><span class="out" id="th-out">0.50</span></div>
+   <div class="key"><span><i style="background:var(--red)"></i>real AFIB</span><span><i style="border:2px solid var(--mute)"></i>not AFIB</span></div>
+   <p id="f1-out" style="font-variant-numeric:tabular-nums"></p>
+   <p style="font-size:14px;color:var(--mute)">F1 = 2·P·R / (P + R). We pick each class’s best threshold on fold 9, then freeze it.</p>
+  </div>
+ </div>
+ </div></div>
+</section>
+
+<!-- 4 USES -->
+<section id="uses">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 4</p><h2>Real-life use and impact</h2><p>Where automatic ECG reading already helps, and why running it on the device matters.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="cases" style="margin-top:8px">Use cases</h3>
+ <div class="grid3" id="cases-grid"></div>
+
+ <h3 id="edge">Edge AI vs cloud AI</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 720 230" role="img" aria-label="Edge path: sensor to ESP32 to result on device. Cloud path: sensor to phone to internet to server and back">
+   <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <text x="10" y="22" font-size="14" font-weight="700" fill="var(--cu)">Edge (our demo)</text>
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5"><rect x="10" y="34" width="130" height="50" rx="8"/><rect x="200" y="34" width="170" height="50" rx="8" style="fill:var(--cusoft);stroke:var(--cu)"/><rect x="430" y="34" width="150" height="50" rx="8"/></g>
+   <g font-size="13" text-anchor="middle"><text x="75" y="64">electrodes</text><text x="285" y="58" font-weight="700">ESP32-S3</text><text x="285" y="76">model runs here</text><text x="505" y="64">alert on device</text></g>
+   <path d="M140 59H194M370 59H424" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah3)"/>
+   <text x="600" y="64" font-size="13" fill="var(--cu)" font-weight="600">no network</text>
+   <text x="10" y="128" font-size="14" font-weight="700" fill="var(--blue)">Cloud</text>
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5"><rect x="10" y="140" width="130" height="50" rx="8"/><rect x="200" y="140" width="120" height="50" rx="8"/><rect x="420" y="140" width="150" height="50" rx="8" style="fill:var(--bluesoft);stroke:var(--blue)"/></g>
+   <g font-size="13" text-anchor="middle"><text x="75" y="170">electrodes</text><text x="260" y="170">phone / gateway</text><text x="495" y="164" font-weight="700">server</text><text x="495" y="182">model runs here</text></g>
+   <path d="M140 160H194M320 156H414" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah3)"/>
+   <path d="M420 178H326" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah3)"/>
+   <g font-size="12" text-anchor="middle" fill="var(--mute)"><text x="368" y="148">upload ECG</text><text x="372" y="204">result back</text></g>
+   <text x="590" y="170" font-size="13" fill="var(--blue)" font-weight="600">needs internet</text>
+  </svg></div>
+ </figure>
+ <div class="tbl"><table class="stack"><thead><tr><th></th><th>Edge (on the chip)</th><th>Cloud (on a server)</th></tr></thead><tbody>
+  <tr><td><b>Latency</b></td><td>milliseconds, always</td><td>network round trip; seconds when signal is weak</td></tr>
+  <tr><td><b>Privacy</b></td><td>raw ECG never leaves the device</td><td>health data travels and is stored remotely</td></tr>
+  <tr><td><b>Offline</b></td><td>works in a desert, a lift, an ambulance dead zone</td><td>stops without a connection</td></tr>
+  <tr><td><b>Battery</b></td><td>short bursts of compute; radio can stay off</td><td>radio on to stream data (radio is costly)</td></tr>
+  <tr><td><b>Model size</b></td><td>must fit in KBs (hence our tiny student)</td><td>any size (hence our big teacher)</td></tr>
+  <tr><td><b>Updates</b></td><td>reflash every device</td><td>update once on the server</td></tr>
+ </tbody></table></div>
+
+ <h3 id="afib">Why catching AFib matters</h3>
+ <div class="split">
+  <div class="card">
+   <p style="margin-top:0"><b>Stroke risk of ischemic stroke</b> (CDC: “approximately fivefold”)</p>
+   <div class="bars"><div class="bar"><span>no AFib</span><div class="tr"><div class="fill" style="width:20%;background:var(--mute)"></div></div><span class="v">1×</span></div>
+   <div class="bar"><span><b>AFib</b></span><div class="tr"><div class="fill" style="width:100%"></div></div><span class="v"><b>≈5×</b></span></div></div>
+   <p style="font-size:14px;color:var(--mute)">AFib strokes also tend to be more severe.</p>
+  </div>
+  <div class="card">
+   <p style="margin-top:0"><b>About 1 in 7 strokes</b> is caused by AFib (CDC).</p>
+   <svg class="d" viewBox="0 0 280 70" role="img" aria-label="Seven figures, one highlighted" style="max-width:320px">
+    <defs><g id="per"><circle cx="16" cy="14" r="9"/><path d="M2 64 Q2 30 16 30 Q30 30 30 64Z"/></g></defs>
+    <g fill="var(--line)"><use href="#per" x="0"/><use href="#per" x="40"/><use href="#per" x="80"/><use href="#per" x="120"/><use href="#per" x="160"/><use href="#per" x="200"/></g>
+    <use href="#per" x="240" fill="var(--red)"/>
+   </svg>
+   <p style="font-size:14px;color:var(--mute)">AFib can come and go without symptoms, so automatic screening finds cases a single clinic visit misses.</p>
+  </div>
+ </div>
+
+ <div class="callout" id="notmed"><h4>This project is not a medical device</h4>
+  <ul class="pts">
+   <li>It is a research and education prototype. Never use it to make decisions about a real person’s health.</li>
+   <li>Real products need clinical validation on new patients and regulatory clearance (FDA in the US, CE marking under the EU MDR).</li>
+   <li>Electrical safety: anything touching a person runs on <b>battery only</b>, never on a mains-powered laptop or charger; medical devices also need isolation and safety testing (e.g. IEC 60601-1).</li>
+  </ul></div>
+ </div></div>
+</section>
+
+<!-- 5 MODEL -->
+<section id="model">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 5</p><h2>The AI model</h2><p>From hand-made measurements to learned filters, then a big teacher and a tiny student.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="features" style="margin-top:8px">Two ways to turn a signal into features</h3>
+ <div class="split">
+  <div class="card"><span class="tag">handcrafted</span><h4>We decide what to measure</h4>
+   <ol class="steps" style="margin-top:6px"><li><div>Clean the signal, find R peaks (e.g. NeuroKit2 <code>ecg_peaks</code>)</div></li><li><div>Find P, QRS, T on/offsets (<code>ecg_delineate</code>)</div></li><li><div>Compute: heart rate, RR variability, QRS width, PR, QT, ST level…</div></li><li><div>Feed ~50 numbers to a classic model (e.g. gradient boosting)</div></li></ol>
+   <p style="font-size:14px;color:var(--mute)">Easy to explain; misses patterns nobody thought to measure.</p></div>
+  <div class="card"><span class="tag b">learned</span><h4>The network finds what to measure</h4>
+   <p>A 1D convolution slides a small kernel (here 9 samples) along the signal; the output is high where the shape matches. Training adjusts thousands of such kernels.</p>
+   <div class="ctl"><label for="kpos">Kernel position</label><input id="kpos" type="range" min="0" max="231" step="1" value="60"></div>
+   <p style="font-size:14px;margin:0">kernel = <code>[-1,-1,0,1,2,1,0,-1,-1]</code> → output here: <b id="kval">0</b></p>
+  </div>
+ </div>
+ <figure>
+  <div class="mini-wrap" style="padding:4px"><svg id="kern" class="d" viewBox="0 0 600 230" role="img" aria-label="A kernel window sliding over an ECG; the output below spikes at each R peak"></svg></div>
+  <figcaption>Top: 2.4 s of ECG with the kernel window (blue). Bottom: the convolution output so far. It spikes at every QRS: this kernel has become a “QRS detector”.</figcaption>
+ </figure>
+
+ <h3 id="archs">Architectures used on PTB-XL</h3>
+ <div class="grid3" id="arch-grid"></div>
+
+ <h3 id="sota">Benchmark numbers (Strodthoff et al., IEEE JBHI 2021)</h3>
+ <p class="lead">Macro AUROC on PTB-XL fold 10. Our Track A is the “superdiagnostic” task; Track B is close to the “rhythm” task (theirs uses all 12 rhythm codes).</p>
+ <div class="key"><span><i style="background:var(--red)"></i>superdiagnostic (5 classes)</span><span><i style="background:var(--blue)"></i>rhythm</span><span>axis 0.86 → 0.97</span></div>
+ <div id="bench" role="img" aria-label="Benchmark: resnet1d_wang 0.930, xresnet1d101 0.928, lstm 0.927, fcn_wang 0.925, inception1d 0.921, lstm_bidir 0.921, wavelet plus NN 0.874"></div>
+ <div class="callout info"><h4>Target for Track A: about 0.93</h4><p>Convolutional nets (ResNet- and Inception-style) were strongest; a classic wavelet + small net reached 0.874. Newer <b>ECG foundation models</b> (e.g. ECG-FM, pretrained self-supervised on ~1.5 M ECGs) can help, but a 2025 benchmark found only 3 of 8 beat strong supervised baselines in adult ECG reading. Any pretrained model must be declared to the challenge.</p></div>
+
+ <h3 id="plan">Our plan: teacher → student → chip</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 880 200" role="img" aria-label="Pipeline: PTB-XL trains a big teacher, teacher writes the leaderboard CSVs and teaches a tiny student by distillation, student is quantized to int8 and flashed to the ESP32-S3">
+   <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <g stroke-width="2"><rect x="0" y="40" width="150" height="64" rx="10" fill="var(--paper)" stroke="var(--red)"/><rect x="182" y="40" width="150" height="64" rx="10" fill="var(--bluesoft)" stroke="var(--blue)"/><rect x="364" y="40" width="150" height="64" rx="10" fill="var(--card)" stroke="var(--blue)"/><rect x="546" y="40" width="150" height="64" rx="10" fill="var(--card)" stroke="var(--cu)"/><rect x="728" y="40" width="150" height="64" rx="10" fill="var(--cusoft)" stroke="var(--cu)"/>
+   <rect x="182" y="140" width="150" height="54" rx="10" fill="var(--card)" stroke="var(--line)"/><rect x="728" y="140" width="150" height="54" rx="10" fill="#140b0e"/></g>
+   <g font-size="14" text-anchor="middle" font-weight="700"><text x="75" y="68">PTB-XL</text><text x="257" y="68">Teacher</text><text x="439" y="68">Student</text><text x="621" y="68">int8 .tflite</text><text x="803" y="68">ESP32-S3</text><text x="257" y="164">Leaderboard</text><text x="803" y="172" style="fill:#ff6680">AFIB 94%</text></g>
+   <g font-size="12" text-anchor="middle" fill="var(--mute)"><text x="75" y="88">folds 1–8 (+9 tune)</text><text x="257" y="88">big, laptop (~M params)</text><text x="439" y="88">tiny (~10–50 K params)</text><text x="621" y="88">4× smaller</text><text x="803" y="88">TFLite Micro</text><text x="257" y="182">Track A + B CSVs</text></g>
+   <path d="M150 72H176M332 72H358M514 72H540M696 72H722M257 104V134M803 104V134" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah4)"/>
+   <g font-size="12" font-weight="600" text-anchor="middle"><text x="166" y="28">train</text><text x="348" y="28" fill="var(--blue)">soft labels</text><text x="530" y="28">quantize</text><text x="712" y="28">flash</text><text x="300" y="124" text-anchor="start">predict</text><text x="846" y="124" text-anchor="start" fill="var(--mute)">serial</text></g>
+  </svg></div>
+  <figcaption>The teacher wins points on the leaderboard; the student is the demo. Parameter counts are planning targets (approx.).</figcaption>
+ </figure>
+
+ <h3 id="distill">Knowledge distillation in one picture</h3>
+ <div class="split">
+  <div class="card"><h4>What the student learns from</h4>
+   <div id="distbars"></div>
+   <div class="key"><span><i style="background:var(--mute)"></i>hard label from the CSV</span><span><i style="background:var(--blue)"></i>teacher’s soft label</span></div></div>
+  <div class="card"><h4>Why soft labels help</h4>
+   <ul class="pts"><li>Hard label says only “MI, nothing else”.</li><li>Teacher says <b>MI 0.85, CD 0.35</b>: “clearly MI, and it looks a bit like a conduction problem”.</li><li>That extra hint (which classes look alike) lets a tiny model learn faster and generalise better.</li><li>Loss = mix of (student vs hard label) + (student vs teacher).</li><li>Idea from Hinton, Vinyals &amp; Dean, 2015.</li></ul></div>
+ </div>
+
+ <h3 id="heads">One shared encoder, two heads</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 680 220" role="img" aria-label="One ECG goes through a shared encoder into an embedding, then to Head A with 5 diagnostic outputs and Head B with 5 rhythm outputs">
+   <defs><marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <rect x="6" y="80" width="110" height="60" rx="8" fill="var(--paper)" stroke="var(--red)" stroke-width="2"/>
+   <path d="M150 50 L330 85 L330 135 L150 170 Z" fill="var(--bluesoft)" stroke="var(--blue)" stroke-width="2"/>
+   <rect x="360" y="90" width="64" height="40" rx="6" fill="var(--blue)"/>
+   <rect x="470" y="22" width="204" height="74" rx="10" fill="var(--card)" stroke="var(--red)" stroke-width="2"/>
+   <rect x="470" y="124" width="204" height="74" rx="10" fill="var(--card)" stroke="var(--blue)" stroke-width="2"/>
+   <g font-size="13" text-anchor="middle"><text x="61" y="106" font-weight="700">ECG</text><text x="61" y="124">(250, 12)</text>
+   <text x="240" y="106" font-weight="700">shared encoder</text><text x="240" y="124">conv blocks</text>
+   <text x="392" y="115" font-weight="700" style="fill:var(--bg)">vector</text>
+   <text x="572" y="48" font-weight="700" fill="var(--red)">Head A · 5 sigmoids</text><text x="572" y="70">NORM MI STTC CD HYP</text>
+   <text x="572" y="150" font-weight="700" fill="var(--blue)">Head B · 5 sigmoids</text><text x="572" y="172">SR AFIB STACH SBRAD SARRH</text></g>
+   <path d="M116 110H144M330 110H354M424 104L464 66M424 116L464 156" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah5)"/>
+  </svg></div>
+  <figcaption>Both tracks read the same learned features, so predictions stay consistent (e.g. high AFIB and high SR together becomes unlikely), and one tiny model serves both on the chip.</figcaption>
+ </figure>
+
+ <h3 id="robust">Robust training: dropout, noise, crops</h3>
+ <div class="split">
+  <figure style="margin:0">
+   <div class="mini-wrap" style="padding:4px"><svg id="leads" class="d" viewBox="0 0 600 312" role="img" aria-label="Twelve leads; three are zeroed by lead dropout and one has added noise"></svg></div>
+   <figcaption>Augmentation: randomly zero some leads (grey) and add noise / baseline wander (V5) so the model does not depend on one perfect lead.</figcaption>
+  </figure>
+  <figure style="margin:0">
+   <svg class="d" viewBox="0 0 720 210" role="img" aria-label="Training uses one random 2.5 second crop; testing averages 7 overlapping 2.5 second windows">
+    <rect x="40" y="30" width="560" height="22" rx="4" fill="var(--paper)" stroke="var(--grid)"/>
+    <g font-size="12" fill="var(--mute)" text-anchor="middle"><text x="40" y="72">0 s</text><text x="320" y="72">5 s</text><text x="600" y="72">10 s</text></g>
+    <rect x="214" y="26" width="140" height="30" rx="4" fill="none" stroke="var(--red)" stroke-width="3"/>
+    <text x="284" y="18" font-size="13" font-weight="700" text-anchor="middle" fill="var(--red)">train: random 2.5 s crop</text>
+    <g fill="var(--bluesoft)" stroke="var(--blue)" stroke-width="1.5"><rect x="40" y="96" width="140" height="10" rx="3"/><rect x="110" y="110" width="140" height="10" rx="3"/><rect x="180" y="124" width="140" height="10" rx="3"/><rect x="250" y="138" width="140" height="10" rx="3"/><rect x="320" y="152" width="140" height="10" rx="3"/><rect x="390" y="166" width="140" height="10" rx="3"/><rect x="460" y="180" width="140" height="10" rx="3"/></g>
+    <text x="40" y="88" font-size="13" font-weight="700" fill="var(--blue)">test: 7 windows, step 1.25 s</text>
+    <path d="M606 140H628" stroke="var(--ink)" stroke-width="2"/><path d="M628 134L638 140L628 146Z" fill="var(--ink)"/>
+    <text x="644" y="136" font-size="13" font-weight="700">average</text><text x="644" y="154" font-size="13">→ final</text>
+   </svg>
+   <figcaption>2.5 s = 250 samples: a new crop each epoch = free extra data, and a small input for the chip. At test time (1000 − 250) / 125 + 1 = 7 windows, probabilities averaged.</figcaption>
+  </figure>
+ </div>
+ </div></div>
+</section>
+
+<!-- 6 ESP -->
+<section id="esp">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 6</p><h2>Deploying on the ESP32-S3</h2><p>A few hundred KB of RAM: how the model fits, and the exact tool chain.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="chip" style="margin-top:8px">The chip</h3>
+ <div class="figs">
+  <div><b>2 × LX7</b><span>Xtensa cores, up to 240 MHz</span></div>
+  <div><b>SIMD</b><span>vector instructions used by ESP-NN / ESP-DSP</span></div>
+  <div><b>512 KB</b><span>internal SRAM</span></div>
+  <div><b>384 KB</b><span>ROM (+16 KB RTC SRAM)</span></div>
+  <div><b>≤16 MB</b><span>PSRAM on WROOM-1 modules</span></div>
+ </div>
+ <p style="font-size:14px;color:var(--mute)">Flash and PSRAM are outside the chip, on the module, over (octal) SPI. Module names encode them: e.g. N16R8 ≈ 16 MB flash + 8 MB PSRAM (approx.: check your board’s label). Wi-Fi 2.4 GHz + Bluetooth 5 LE. With ESP-NN, Espressif’s person-detection example drops from 2,300 ms to 54 ms per inference on the S3.</p>
+
+ <h3 id="memory">Memory budget</h3>
+ <div class="mem">
+  <div class="card"><span class="tag c">Flash · e.g. 16 MB</span><p>read-only at run time</p>
+   <div class="mstack"><div style="background:var(--soft)">bootloader + app code ≈ 0.5–1 MB</div><div style="background:var(--cusoft);color:var(--cu)">model weights (C array) ≈ 20–200 KB</div><div style="background:var(--soft);color:var(--mute)">free · test ECGs could live here</div></div></div>
+  <div class="card"><span class="tag">SRAM · 512 KB</span><p>fast, shared with Wi-Fi, stacks, heap</p>
+   <div class="mstack"><div style="background:var(--redsoft);color:var(--red)">tensor arena ≈ 50–200 KB</div><div style="background:var(--soft)">input buffer 12 KB (1000×12 int8) or 3 KB (250×12)</div><div style="background:var(--soft)">RTOS, stacks, drivers</div></div></div>
+  <div class="card"><span class="tag b">PSRAM · e.g. 8 MB</span><p>large but slower</p>
+   <div class="mstack"><div style="background:var(--bluesoft);color:var(--blue)">a big arena if SRAM is too small</div><div style="background:var(--soft)">replay buffers, logs</div></div></div>
+ </div>
+ <p style="font-size:14px;color:var(--mute)">Sizes are planning examples, not measurements. Rule: weights stay in flash, activations live in the arena.</p>
+
+ <h3 id="arena">The tensor arena</h3>
+ <p class="lead">TensorFlow Lite Micro never calls <code>malloc</code> during inference. You hand it one fixed byte array; it places the input, output and every intermediate result there, and re-uses space once a tensor is no longer needed.</p>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 640 220" role="img" aria-label="Arena layout at three moments: space used by the input is reused by later layers; peak use is about 102 KB of a 120 KB arena">
+   <g font-size="12" font-weight="600">
+    <text x="20" y="22">while conv1 runs</text><text x="20" y="88">while conv2 runs (input no longer needed)</text><text x="20" y="154">while the head runs</text></g>
+   <g stroke="var(--bg)" stroke-width="2">
+    <rect x="20" y="30" width="60" height="32" fill="var(--paper)"/><rect x="80" y="30" width="200" height="32" fill="var(--bluesoft)"/><rect x="280" y="30" width="290" height="32" fill="var(--soft)"/><rect x="570" y="30" width="50" height="32" fill="var(--cusoft)"/>
+    <rect x="20" y="96" width="60" height="32" fill="var(--soft)"/><rect x="80" y="96" width="200" height="32" fill="var(--bluesoft)"/><rect x="280" y="96" width="200" height="32" fill="var(--redsoft)"/><rect x="480" y="96" width="90" height="32" fill="var(--soft)"/><rect x="570" y="96" width="50" height="32" fill="var(--cusoft)"/>
+    <rect x="20" y="162" width="22" height="32" fill="var(--blue)"/><rect x="42" y="162" width="238" height="32" fill="var(--soft)"/><rect x="280" y="162" width="200" height="32" fill="var(--redsoft)"/><rect x="480" y="162" width="90" height="32" fill="var(--soft)"/><rect x="570" y="162" width="50" height="32" fill="var(--cusoft)"/></g>
+   <g font-size="12" text-anchor="middle">
+    <text x="50" y="51">input</text><text x="180" y="51">conv1 output</text><text x="425" y="51" fill="var(--mute)">free</text><text x="595" y="51">meta</text>
+    <text x="50" y="117" fill="var(--mute)">free</text><text x="180" y="117">conv1 output</text><text x="380" y="117">conv2 output</text><text x="525" y="117" fill="var(--mute)">free</text><text x="595" y="117">meta</text>
+    <text x="160" y="183" fill="var(--mute)">free</text><text x="380" y="183">conv2 output</text><text x="525" y="183" fill="var(--mute)">free</text><text x="595" y="183">meta</text></g>
+   <text x="31" y="212" font-size="12" text-anchor="middle" fill="var(--blue)" font-weight="700">out</text>
+   <path d="M480 204V212M480 208H620M620 204V212" stroke="var(--mute)" fill="none"/>
+   <text x="550" y="206" font-size="11" text-anchor="middle" fill="var(--mute)" dy="-4">headroom</text>
+  </svg></div>
+  <figcaption>One arena of 120 KB (example). Peak use here ≈ 102 KB, which is what <code>arena_used_bytes()</code> reports. “meta” = bookkeeping the interpreter keeps for the whole run.</figcaption>
+ </figure>
+ <div class="split">
+  <ol class="steps"><li><div>Start big (e.g. 300 KB, or in PSRAM).</div></li><li><div>Run <code>AllocateTensors()</code> once.</div></li><li><div>Print <code>interpreter.arena_used_bytes()</code>.</div></li><li><div>Set size = used + ~10–20% margin, rebuild.</div></li><li><div>If <code>AllocateTensors</code> fails: arena too small (or a missing op).</div></li></ol>
+  <pre><button class="copy">Copy</button><code><span class="c">// illustrative, not a full project</span>
+#include "model_data.h"   <span class="c">// from xxd</span>
+constexpr int kArena = 300 * 1024;   <span class="c">// start big</span>
+alignas(16) static uint8_t arena[kArena];
+<span class="c">// or: heap_caps_malloc(kArena, MALLOC_CAP_SPIRAM)</span>
+
+static tflite::MicroMutableOpResolver&lt;8&gt; ops;
+ops.AddConv2D(); ops.AddExpandDims(); ops.AddReshape();
+ops.AddMean(); ops.AddFullyConnected(); ops.AddLogistic();
+
+const tflite::Model* m = tflite::GetModel(g_model);
+static tflite::MicroInterpreter it(m, ops, arena, kArena);
+it.AllocateTensors();
+printf("arena used: %u\n", (unsigned)it.arena_used_bytes());
+<span class="c">// copy 250x12 int8 samples into it.input(0)->data.int8</span>
+it.Invoke();</code></pre>
+ </div>
+ <p style="font-size:14px;color:var(--mute)">Keras <code>Conv1D</code> usually appears in the .tflite as EXPAND_DIMS + CONV_2D: open the file in Netron to see exactly which ops to register.</p>
+
+ <h3 id="quant">int8 quantization</h3>
+ <div class="split">
+  <div>
+   <p style="font:800 22px/1.3 Archivo,sans-serif;margin:0">real ≈ scale × (q − zero_point)</p>
+   <ul class="pts"><li>float32 = 4 bytes → int8 = 1 byte: <b>4× smaller</b> weights and activations, and fast integer math (SIMD).</li><li>Each tensor gets its own <code>scale</code> and <code>zero_point</code>, measured on a <b>representative dataset</b> (a few hundred real ECG windows).</li><li>Example: range −2…+2 mV → scale = 4 / 255 ≈ 0.0157, zero_point = 0.</li><li>50 K params: 200 KB as float32 → 50 KB as int8.</li></ul>
+  </div>
+  <div class="card">
+   <div class="ctl"><label for="qin">Value (mV)</label><input id="qin" type="number" step="0.01" min="-2" max="2" value="0.73"></div>
+   <svg id="qsvg" class="d" viewBox="0 0 320 110" role="img" aria-label="Number line mapping the float value to an int8 code"></svg>
+   <p id="qout" style="font-variant-numeric:tabular-nums;margin:6px 0 0"></p>
+  </div>
+ </div>
+
+ <h3 id="toolchain">Toolchain, station by station</h3>
+ <ol class="route">
+  <li><h4>1 · Train in TensorFlow / Keras</h4><p>On the laptop. Student model, input (250, 12).</p></li>
+  <li><h4>2 · Convert with the TFLite converter + representative dataset</h4><p>Full-integer int8. (Google’s LiteRT docs now mark the in-converter route as deprecated in favour of a separate quantizer: check what your TF version supports.)</p>
+   <pre><button class="copy">Copy</button><code>conv = tf.lite.TFLiteConverter.from_keras_model(student)
+conv.optimizations = [tf.lite.Optimize.DEFAULT]
+conv.representative_dataset = rep_data   <span class="c"># yields ~200 real windows</span>
+conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
+conv.inference_input_type = tf.int8
+conv.inference_output_type = tf.int8
+open("student_int8.tflite", "wb").write(conv.convert())</code></pre></li>
+  <li><h4>3 · Inspect in Netron</h4><p>Check ops, shapes, int8 types, file size.</p></li>
+  <li><h4>4 · Turn the file into a C array</h4><p><code>xxd -i student_int8.tflite &gt; model_data.cc</code> (xxd ships with Git Bash; a 5-line Python script works too).</p></li>
+  <li><h4>5 · ESP-IDF project + esp-tflite-micro</h4><p>Op resolver, interpreter, arena (code above).</p>
+   <pre><button class="copy">Copy</button><code>idf.py set-target esp32s3
+idf.py add-dependency "esp-tflite-micro"</code></pre></li>
+  <li><h4>6 · Build, flash, monitor</h4><pre><button class="copy">Copy</button><code>idf.py build flash monitor</code></pre></li>
+  <li><h4>7 · Serial output</h4><p>Laptop sends ECG samples over USB; the chip answers <code>AFIB 94%</code>.</p></li>
+ </ol>
+
+ <h3 id="alts">Alternatives and tools</h3>
+ <div class="grid3">
+  <div class="card"><span class="tag c">alternative</span><h4>ESP-DL + ESP-PPQ</h4><p>Espressif’s own inference library. Quantize an ONNX model (PyTorch/TF → ONNX) with ESP-PPQ to 8 or 16 bit, run the <code>.espdl</code> file. Faster on S3, but less beginner material.</p></div>
+  <div class="card"><span class="tag c">alternative</span><h4>Edge Impulse</h4><p>Web studio: upload data, train, export a C++ library. See next section.</p></div>
+  <div class="card"><span class="tag b">tools</span><ul class="pts" style="font-size:15px">
+   <li><a href="https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/">ESP-IDF docs (S3)</a></li>
+   <li><a href="https://github.com/espressif/vscode-esp-idf-extension">VS Code ESP-IDF extension</a></li>
+   <li><a href="https://github.com/espressif/esp-tflite-micro">esp-tflite-micro</a></li>
+   <li><a href="https://github.com/espressif/esp-dl">ESP-DL</a></li>
+   <li><a href="https://developers.google.com/edge/litert/microcontrollers/get_started_low_level">TFLite Micro (LiteRT) guide</a></li>
+   <li><a href="https://netron.app">Netron model viewer</a></li>
+   <li><a href="https://github.com/neuropsychology/NeuroKit">NeuroKit2</a></li></ul></div>
+ </div>
+ </div></div>
+</section>
+
+<!-- 7 EI -->
+<section id="ei">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 7</p><h2>Edge Impulse or our own pipeline?</h2><p>Our own TensorFlow → TFLite Micro pipeline is the main path. Edge Impulse is optional, for a quick live-sensor toy.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <div class="tbl" style="margin-top:8px"><table class="stack"><thead><tr><th>Need</th><th>Own pipeline (TF → TFLM)</th><th>Edge Impulse</th></tr></thead><tbody>
+  <tr><td><b>Control</b></td><td><span class="y">full</span>: any layer, loss, training trick</td><td>studio blocks; custom Keras possible in expert mode (approx.)</td></tr>
+  <tr><td><b>12-lead, 1000×12, multi-label</b></td><td><span class="y">natural</span>: just a NumPy array + sigmoids</td><td>multi-label time series exists since Feb 2024, but the launch post limits it to organisation hubs / enterprise trial</td></tr>
+  <tr><td><b>Custom nets + distillation</b></td><td><span class="y">yes</span>: teacher-student is our core idea</td><td><span class="no">not built in</span> (approx.)</td></tr>
+  <tr><td><b>Reproducible code in our repo (rule)</b></td><td><span class="y">yes</span>: every script in git, runs offline</td><td><span class="no">training lives in their cloud</span>; only the exported library is local</td></tr>
+  <tr><td><b>Free tier</b></td><td>our laptop, no limits</td><td>60 min compute per job, 3 private projects, 10 experiments per project</td></tr>
+  <tr><td><b>Speed to first demo</b></td><td>slower start</td><td><span class="y">very fast</span>: upload, click, deploy</td></tr>
+  <tr><td><b>ESP32-S3</b></td><td><span class="y">Espressif’s official component</span>, ESP-NN, S3 benchmarks</td><td>official firmware targets ESP-EYE (ESP32); S3 boards such as XIAO ESP32S3 are community-maintained; 2025 forum reports of ESP-NN problems on S3</td></tr>
+  <tr><td><b>Live sensor data collection</b></td><td>we write a small serial logger</td><td><span class="y">built in</span> (daemon / data forwarder, analog input)</td></tr>
+ </tbody></table></div>
+ <div class="callout info"><h4>Recommendation: keep our own pipeline</h4><p>It is the only option that satisfies the reproducibility rule, handles 1000×12 multi-label input natively and allows teacher-student distillation. The evidence does not change this: Edge Impulse’s ESP32-S3 support is community-level and its multi-label feature sits behind enterprise plans. Use Edge Impulse only, if time allows, for a separate single-lead live demo (e.g. AD8232 heart-rate toy), clearly labelled as such and declared as an AI tool.</p></div>
+ </div></div>
+</section>
+
+<!-- 8 SENSORS -->
+<section id="sensors">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 8</p><h2>Real sensors for the ESP32</h2><p>For future work: recording a live ECG instead of replaying PTB-XL.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="sensortable" style="margin-top:8px">Analog front ends compared</h3>
+ <div class="tbl"><table class="stack"><thead><tr><th>Part</th><th>Channels</th><th>Interface</th><th>Rough price</th><th>Difficulty</th><th>12-lead?</th></tr></thead><tbody>
+  <tr><td><b>AD8232</b> (SparkFun board)</td><td>1 lead, analog out</td><td>ESP32 ADC</td><td class="n">≈ US$24 board</td><td>easy</td><td class="no">no</td></tr>
+  <tr><td><b>MAX30003</b> (ProtoCentral)</td><td>1 channel, on-chip R-R detection</td><td>SPI</td><td class="n">₹3,495 (≈ US$40, approx.)</td><td>easy–medium</td><td class="no">no</td></tr>
+  <tr><td><b>TI ADS1292R</b></td><td>2 ch, 24-bit, + respiration</td><td>SPI</td><td class="n">approx.</td><td>medium</td><td class="no">no</td></tr>
+  <tr><td><b>TI ADS1293</b></td><td>3 ch, 24-bit (3/5/6-lead)</td><td>SPI</td><td class="n">approx.</td><td>medium</td><td class="no">no</td></tr>
+  <tr><td><b>TI ADS1298</b></td><td>8 ch, 24-bit, 250 SPS–32 kSPS</td><td>SPI</td><td class="n">approx.</td><td>hard (10 electrodes, careful layout)</td><td class="y">yes: TI lists 12-lead ECG</td></tr>
+  <tr><td><b>MAX86150</b></td><td>1-lead ECG + PPG (optical)</td><td>I²C</td><td class="n">approx.</td><td>medium; “last time buy”</td><td class="no">no</td></tr>
+  <tr><td><b>HealthyPi 6</b> (ProtoCentral)</td><td>3-ch / 5-lead ECG, PPG, resp., temp.</td><td>own STM32H7 board (+ESP32-C6 radio)</td><td class="n">US$549 kit</td><td>easy (ready-made)</td><td class="no">no</td></tr>
+ </tbody></table></div>
+ <p style="font-size:14px;color:var(--mute)">“approx.” = price not verified; check a distributor. Why 8 channels suffice for 12 leads: I, II and V1–V6 are measured; III, aVR, aVL, aVF are computed from I and II.</p>
+
+ <h3 id="leadgap">12 leads in training, 1 lead on a cheap sensor</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 720 220" role="img" aria-label="A 12-lead model accepts 12 leads, rejects a 1-lead sensor; a 1-lead model trained on lead II fits the sensor">
+   <defs><marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <g stroke="var(--ink)" stroke-width="1.5"><path d="M20 24H150M20 30H150M20 36H150M20 42H150M20 48H150M20 54H150M20 60H150M20 66H150M20 72H150M20 78H150M20 84H150M20 90H150"/></g>
+   <text x="20" y="14" font-size="13" font-weight="600">PTB-XL: 12 leads</text>
+   <rect x="220" y="30" width="170" height="56" rx="10" fill="var(--bluesoft)" stroke="var(--blue)" stroke-width="2"/>
+   <text x="305" y="54" font-size="13" font-weight="700" text-anchor="middle">12-lead model</text><text x="305" y="72" font-size="12" text-anchor="middle">input (250, 12)</text>
+   <path d="M156 58H214" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah6)"/>
+   <text x="410" y="64" font-size="14" font-weight="700" fill="var(--blue)">fits</text>
+   <path d="M20 160H150" stroke="var(--red)" stroke-width="2.5"/>
+   <text x="20" y="146" font-size="13" font-weight="600">AD8232 / MAX30003: 1 lead</text>
+   <rect x="220" y="132" width="170" height="56" rx="10" fill="var(--soft)" stroke="var(--line)" stroke-width="2"/>
+   <text x="305" y="156" font-size="13" font-weight="700" text-anchor="middle">12-lead model</text><text x="305" y="174" font-size="12" text-anchor="middle">expects 12 rows</text>
+   <path d="M156 160H214" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah6)"/>
+   <path d="M400 146l20 20m0-20l-20 20" stroke="var(--red)" stroke-width="4"/>
+   <text x="410" y="190" font-size="12" text-anchor="middle" fill="var(--red)">shape mismatch</text>
+   <path d="M150 166 C200 214 440 214 500 176" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah6)"/>
+   <rect x="504" y="130" width="206" height="66" rx="10" fill="var(--cusoft)" stroke="var(--cu)" stroke-width="2"/>
+   <text x="607" y="154" font-size="13" font-weight="700" text-anchor="middle">1-lead model</text><text x="607" y="172" font-size="12" text-anchor="middle">train on PTB-XL lead I or II only</text><text x="607" y="188" font-size="12" text-anchor="middle" fill="var(--cu)">future work</text>
+  </svg></div>
+  <figcaption>Feeding one lead into a 12-lead model (or padding with zeros) gives meaningless results. Training a separate 1-lead model is possible, and lead-dropout training already makes the model less dependent on any single lead.</figcaption>
+ </figure>
+ <div class="callout hw" id="safety"><h4>Safety when electrodes touch a person</h4><ul class="pts"><li>Battery power only: ESP32 and sensor on a battery, laptop unplugged from the charger, or the link through an isolator.</li><li>Hobby boards are “not a medical device” (SparkFun and ProtoCentral say so on their pages).</li><li>No live sensor is needed for the challenge: the demo replays PTB-XL recordings.</li></ul></div>
+ </div></div>
+</section>
+
+<!-- 9 TIMELINE -->
+<section id="timeline">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 9</p><h2>State of the art</h2><p>From cleared consumer devices to foundation models and AI on microcontrollers.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <ol class="tl" id="tl"></ol>
+ </div></div>
+</section>
+
+<!-- 10 GLANCE -->
+<section id="glance">
+ <div class="band paper sh"><div class="in"><p class="kick">Section 10</p><h2>Our project at a glance</h2><p>One laptop pipeline for the leaderboard, one tiny model for the live demo.</p></div></div>
+ <div class="band" style="padding-top:8px"><div class="in">
+ <h3 id="arch" style="margin-top:8px">Architecture</h3>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 960 460" role="img" aria-label="Laptop: PTB-XL to preprocessing to teacher, teacher to CSVs and to student, student to int8 model flashed onto ESP32-S3; a replay script sends real ECGs over USB and the ESP32 prints AFIB 94 percent" style="min-width:720px">
+   <defs><marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+   <rect x="8" y="8" width="620" height="444" rx="16" fill="var(--soft)"/>
+   <rect x="650" y="8" width="302" height="444" rx="16" fill="var(--cusoft)"/>
+   <text x="24" y="34" font-size="15" font-weight="700">Laptop · Python, CPU</text>
+   <text x="666" y="34" font-size="15" font-weight="700" fill="var(--cu)">ESP32-S3 board · C++</text>
+   <g stroke-width="2">
+    <rect x="30" y="50" width="160" height="60" rx="10" fill="var(--paper)" stroke="var(--red)"/>
+    <rect x="225" y="50" width="160" height="60" rx="10" fill="var(--card)" stroke="var(--line)"/>
+    <rect x="420" y="50" width="190" height="60" rx="10" fill="var(--bluesoft)" stroke="var(--blue)"/>
+    <rect x="225" y="160" width="160" height="60" rx="10" fill="var(--card)" stroke="var(--red)"/>
+    <rect x="420" y="160" width="190" height="60" rx="10" fill="var(--card)" stroke="var(--blue)"/>
+    <rect x="420" y="270" width="190" height="60" rx="10" fill="var(--card)" stroke="var(--cu)"/>
+    <rect x="225" y="370" width="385" height="60" rx="10" fill="var(--card)" stroke="var(--line)"/>
+    <rect x="680" y="160" width="250" height="60" rx="10" fill="var(--card)" stroke="var(--cu)"/>
+    <rect x="680" y="270" width="250" height="60" rx="10" fill="var(--card)" stroke="var(--cu)"/>
+    <rect x="680" y="370" width="250" height="60" rx="10" fill="#140b0e" stroke="var(--cu)"/></g>
+   <g font-size="14" font-weight="700" text-anchor="middle">
+    <text x="110" y="76">PTB-XL v1.0.3</text><text x="305" y="76">Preprocess</text><text x="515" y="76">Teacher model</text>
+    <text x="305" y="186">Leaderboard CSVs</text><text x="515" y="186">Student model</text><text x="515" y="296">int8 .tflite → C array</text>
+    <text x="417" y="396">replay.py</text>
+    <text x="805" y="186">Flash</text><text x="805" y="296">TFLM interpreter</text><text x="805" y="404" style="fill:#ff6680">AFIB 94%</text></g>
+   <g font-size="12" text-anchor="middle" fill="var(--mute)">
+    <text x="110" y="96">records100, folds</text><text x="305" y="96">filter, scale, 1000×12</text><text x="515" y="96">train 1–8, tune on 9</text>
+    <text x="305" y="206">Track A + Track B</text><text x="515" y="206">distilled, shared encoder</text><text x="515" y="316">representative data</text>
+    <text x="417" y="416">sends real ECG samples over USB serial</text>
+    <text x="805" y="206">firmware + model weights</text><text x="805" y="316">tensor arena in SRAM / PSRAM</text></g>
+   <text x="805" y="422" font-size="12" text-anchor="middle" style="fill:#b9abb0">serial print, ~ms per ECG</text>
+   <g stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#ah7)">
+    <path d="M190 80H219"/><path d="M385 80H414"/><path d="M440 110L370 156"/><path d="M515 110V154"/><path d="M515 220V264"/>
+    <path d="M610 300C640 300 650 190 674 190"/><path d="M805 220V264"/><path d="M805 330V364"/>
+    <path d="M110 110V400H219"/><path d="M610 400C640 400 650 310 674 306"/></g>
+   <g font-size="12" font-weight="600">
+    <text x="372" y="134" fill="var(--red)">predict</text><text x="522" y="140" fill="var(--blue)">distill</text><text x="522" y="250">quantize</text>
+    <text x="616" y="232" fill="var(--cu)">idf.py flash</text><text x="812" y="250">load</text><text x="812" y="352">Invoke()</text>
+    <text x="118" y="250" fill="var(--mute)">real ECGs</text><text x="616" y="372" fill="var(--cu)">USB</text></g>
+  </svg></div>
+  <figcaption>Left: everything for the leaderboard and model building. Right: the demo. The ESP32 never sees labels; it only receives raw samples.</figcaption>
+ </figure>
+ <div class="grid3">
+  <div class="card"><span class="tag">Track A CSV</span><p><code>ecg_id,p_NORM,p_MI,p_STTC,p_CD,p_HYP</code></p></div>
+  <div class="card"><span class="tag b">Track B CSV</span><p><code>ecg_id,p_SR,p_AFIB,p_STACH,p_SBRAD,p_SARRH</code></p></div>
+  <div class="card"><span class="tag c">deliverables</span><p>weights ≤ 10 MB (or a link), repo link, technical PDF. Page shows 10 vs 12 Dec: we submit 9 Dec.</p></div>
+ </div>
+
+ <h3 id="rules">Rules that can disqualify us</h3>
+ <div class="grid2">
+  <div class="callout" style="margin:0"><h4>Never touch fold 10 labels</h4><p>Not for training, not for early stopping, not for picking thresholds or the best epoch. Tune on fold 9 only.</p></div>
+  <div class="callout" style="margin:0"><h4>Waveform-only input</h4><p>The model sees the ECG signal and nothing else: no age, sex, patient id, device or report text from the CSV.</p></div>
+  <div class="callout" style="margin:0"><h4>Declare everything external</h4><p>Pretrained models, external datasets and AI tools (including coding assistants) go in the technical report.</p></div>
+  <div class="callout" style="margin:0"><h4>Reproduce offline</h4><p>Pinned packages (uv.lock), fixed seeds, no downloads at run time: our code must regenerate the submitted CSVs on its own.</p></div>
+ </div>
+ <p style="font-size:14px;color:var(--mute)">Rules summarised from our team notes; the official ARC'26 rulebook is the reference.</p>
+ </div></div>
+</section>
+
+<!-- SOURCES -->
+<section id="sources" class="band" style="border-top:1px solid var(--line)">
+ <div class="in">
+ <h2>Sources</h2>
+ <p class="lead">Pages opened while writing this guide (December 2026).</p>
+ <ol class="src">
+  <li><a href="https://physionet.org/content/ptb-xl/1.0.3/">PTB-XL v1.0.3 on PhysioNet</a> (counts, folds, devices, years, annotation, licence)</li>
+  <li><a href="https://github.com/helme/ecg_ptbxl_benchmarking">ecg_ptbxl_benchmarking (Strodthoff et al., IEEE JBHI 25(5), 2021)</a></li>
+  <li><a href="https://arxiv.org/abs/2004.13701">Deep Learning for ECG Analysis: Benchmarks and Insights from PTB-XL (arXiv)</a></li>
+  <li><a href="https://ecg.utah.edu/lesson/3">ECG Learning Center, Utah: normal values</a></li>
+  <li><a href="https://ecg.utah.edu/lesson/1">ECG Learning Center, Utah: leads and waves</a></li>
+  <li><a href="https://www.adinstruments.com/blog/correctly-place-electrodes-12-lead-ecg">ADInstruments: 12-lead electrode placement</a></li>
+  <li><a href="https://my.clevelandclinic.org/health/body/21648-heart-conduction-system">Cleveland Clinic: heart conduction system</a></li>
+  <li><a href="https://www.cdc.gov/heart-disease/about/atrial-fibrillation.html">CDC: About atrial fibrillation</a></li>
+  <li><a href="https://fda.innolitics.com/device/DEN180044">FDA De Novo DEN180044, Apple ECG App (database mirror)</a></li>
+  <li><a href="https://hcplive.com/view/fda-kardiamobile-bradycardia-tachycardia">HCPLive: FDA clears KardiaMobile for bradycardia and tachycardia</a></li>
+  <li><a href="https://physionet.org/content/challenge-2020/1.0.2/">PhysioNet/CinC Challenge 2020</a></li>
+  <li><a href="https://physionet.org/content/challenge-2021/1.0.3/">PhysioNet/CinC Challenge 2021 “Will Two Do?”</a></li>
+  <li><a href="https://www.espressif.com/en/products/socs/esp32-s3">Espressif ESP32-S3 product page</a></li>
+  <li><a href="https://github.com/espressif/esp-tflite-micro">espressif/esp-tflite-micro</a></li>
+  <li><a href="https://github.com/espressif/esp-dl">espressif/esp-dl (ESP-PPQ)</a></li>
+  <li><a href="https://github.com/espressif/vscode-esp-idf-extension">VS Code ESP-IDF extension</a></li>
+  <li><a href="https://developers.google.com/edge/litert/microcontrollers/get_started_low_level">LiteRT for Microcontrollers: get started</a></li>
+  <li><a href="https://developers.google.com/edge/litert/models/post_training_integer_quant">LiteRT: post-training integer quantization</a></li>
+  <li><a href="https://github.com/neuropsychology/NeuroKit">NeuroKit2</a></li>
+  <li><a href="https://arxiv.org/abs/1503.02531">Hinton, Vinyals, Dean: Distilling the Knowledge in a Neural Network</a></li>
+  <li><a href="https://docs.edgeimpulse.com/hardware/boards/espressif-esp32">Edge Impulse: Espressif ESP32</a></li>
+  <li><a href="https://docs.edgeimpulse.com/hardware/boards/seeed-xiao-esp32s3-sense">Edge Impulse: Seeed XIAO ESP32S3 Sense (community board)</a></li>
+  <li><a href="https://docs.edgeimpulse.com/docs/run-inference/cpp-library/deploy-your-model-as-a-c-library">Edge Impulse: C++ library</a></li>
+  <li><a href="https://edgeimpulse.com/blog/multi-label-release-for-time-series-data/">Edge Impulse: multi-label for time series (Feb 2024)</a></li>
+  <li><a href="https://edgeimpulse.com/pricing">Edge Impulse pricing</a></li>
+  <li><a href="https://www.sparkfun.com/sparkfun-single-lead-heart-rate-monitor-ad8232.html">SparkFun AD8232 board</a></li>
+  <li><a href="https://protocentral.com/product/protocentral-max30003-single-lead-ecg-breakout-board-v2/">ProtoCentral MAX30003 board</a></li>
+  <li><a href="https://www.ti.com/product/ADS1292R">TI ADS1292R</a> · <a href="https://www.ti.com/product/ADS1293">ADS1293</a> · <a href="https://www.ti.com/product/ADS1298">ADS1298</a></li>
+  <li><a href="https://www.digikey.ca/en/product-highlight/m/maxim-integrated/max86150-integrated-ppg-and-ecg-biosensor-module">DigiKey: MAX86150</a></li>
+  <li><a href="https://www.cnx-software.com/2025/12/16/healthypi-6-portable-wi-fi-6-biosignal-acquisition-device-with-ecg-ppg-respiration-and-temperature-sensors/">CNX Software: HealthyPi 6</a></li>
+  <li><a href="https://arxiv.org/abs/2402.10748">Busia et al.: Tiny Transformer for arrhythmia on MCUs (2024)</a></li>
+  <li><a href="https://arxiv.org/abs/2606.02256">ArrythML on ESP32-S3 with TFLite Micro (2026)</a></li>
+  <li><a href="https://arxiv.org/abs/2408.05178">ECG-FM: an open ECG foundation model</a></li>
+  <li><a href="https://arxiv.org/abs/2509.25095">Benchmarking ECG foundation models: a reality check</a></li>
+ </ol>
+ <footer><p>Not verified by an opened page and marked approx.: KardiaMobile 6L clearance (May 2019), HuBERT-ECG figures, Edge Impulse expert-mode and distillation support, PSRAM module naming, chip prices, the PTB-XL paper text itself (publisher page blocked; facts taken from PhysioNet).</p></footer>
+ </div>
+</section>
+</main>
+</div>
+
+<script>
+{
+const $=(s)=>document.querySelector(s);
+const $$=(s)=>Array.from(document.querySelectorAll(s));
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* nav */
+const nav=$('#nav'),btn=$('#navbtn');
+btn.addEventListener('click',()=>{const o=nav.classList.toggle('open');btn.setAttribute('aria-expanded',String(o))});
+$$('#navlist a').forEach((a)=>a.addEventListener('click',()=>{nav.classList.remove('open');btn.setAttribute('aria-expanded','false')}));
+const links=new Map($$('#navlist .top>a').map((a)=>[a.getAttribute('href').slice(1),a]));
+const navIO=new IntersectionObserver((es)=>{for(const e of es){if(e.isIntersecting){links.forEach((l)=>l.classList.remove('on'));const l=links.get(e.target.id);if(l)l.classList.add('on')}}},{rootMargin:'-35% 0px -60% 0px'});
+$$('main section[id]').forEach((s)=>navIO.observe(s));
+
+/* label cells of stacked tables for phones */
+$$('table.stack').forEach((t)=>{const hs=Array.from(t.rows[0].cells).map((c)=>c.textContent);Array.from(t.tBodies[0].rows).forEach((r)=>Array.from(r.cells).forEach((c,i)=>{c.dataset.l=hs[i]||''}))});
+
+/* copy buttons */
+$$('.copy').forEach((b)=>b.addEventListener('click',async()=>{const t=b.parentElement.querySelector('code').innerText;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){b.textContent='Select + copy'}setTimeout(()=>{b.textContent='Copy'},1600)}));
+
+/* ECG synthesiser: sum of Gaussian waves per beat */
+const G=(t,a,c,w)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
+const plateau=(t,a,b)=>1/(1+Math.exp(-(t-a)/0.012))/(1+Math.exp((t-b)/0.012));
+const BASE={p:.15,q:-.08,r:1,s:-.22,t:.3,st:0,w:1,r2:0,tt:.28,pt:.17,fib:0,rr:[.85]};
+const KIND={
+ norm:{},sr:{},
+ afib:{rr:[.55,.82,.47,.95,.6,.74,.5,.88],p:0,fib:1},
+ stach:{rr:[.44],tt:.21,pt:.13},
+ sbrad:{rr:[1.35]},
+ sarrh:{rr:[.7,.86,1.04,.96,.8,.66,.74]},
+ mi:{q:-.45,r:.55,st:.2,t:.35},
+ sttc:{st:-.16,t:-.22},
+ cd:{w:2.4,r:.75,r2:.65,s:-.3},
+ hyp:{r:2,s:-1}
+};
+const opt=(k,extra)=>Object.assign({},BASE,KIND[k]||{},extra||{});
+function beatTimes(o,dur,start){const out=[];let t=start,i=0;while(t<dur+.6){out.push(t);t+=o.rr[i%o.rr.length];i++}return out}
+function volt(t,o,R){let v=0;for(const c of R){const d=t-c;if(d<-.45||d>.75)continue;
+ v+=G(t,o.p,c-o.pt,.025)+G(t,o.q,c-.028*o.w,.01*o.w)+G(t,o.r,c,.011*o.w)+G(t,o.r2,c+.045*o.w,.011*o.w)+G(t,o.s,c+.028*o.w,.012*o.w)+o.st*plateau(t,c+.04,c+.2)+G(t,o.t,c+o.tt,.045)}
+ if(o.fib)v+=.05*Math.sin(2*Math.PI*6.3*t)+.03*Math.sin(2*Math.PI*8.9*t+1)+.02*Math.sin(2*Math.PI*11.7*t+2);
+ return v}
+let seed=7;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+function pathFor(o,{W,H,y0=0,dur=3,lo=-.6,hi=1.4,start=.3,noise=0,wander=0,R}){
+ const beats=R||beatTimes(o,dur,start);const n=Math.round(W*2);let d='';
+ for(let i=0;i<=n;i++){const x=i/n*W,t=i/n*dur;let v=volt(t,o,beats);if(noise)v+=(rnd()-.5)*noise;if(wander)v+=wander*Math.sin(2*Math.PI*.3*t);
+  const y=y0+H-(v-lo)/(hi-lo)*H;d+=(i?'L':'M')+x.toFixed(1)+','+y.toFixed(1)}
+ return d}
+
+/* hero: 3 leads, same AFIB rhythm */
+{const svg=$('#hero');const o=opt('afib');const R=beatTimes(o,5,.25);
+ const leads=[{r:.7,s:-.15,t:.2},{r:1.1,t:.3},{r:.25,s:-.9,t:.12,q:0}];
+ svg.innerHTML=leads.map((l,i)=>'<path class="trace" pathLength="1" d="'+pathFor(Object.assign({},o,l),{W:600,H:84,y0:6+i*88,dur:5,lo:-1,hi:1.3,R})+'"/>').join('')}
+
+/* heart rate widget */
+{const rr=$('#rr'),svg=$('#hr-svg').querySelector('path');
+ const upd=()=>{const v=+rr.value;const bpm=Math.round(60/v);$('#rr-out').textContent=v.toFixed(2)+' s';$('#hr-out').textContent=bpm+' bpm';
+  const tag=bpm>100?'tachycardia (>100)':bpm<60?'bradycardia (<60)':'normal (60–100)';$('#hr-tag').textContent=tag;
+  svg.setAttribute('d',pathFor(opt('sr',{rr:[v],tt:Math.min(.28,v*.35),pt:Math.min(.17,v*.28)}),{W:300,H:80,dur:4,start:.25,lo:-.5,hi:1.3}))};
+ rr.addEventListener('input',upd);upd()}
+
+/* sampling figure */
+{const svg=$('#samp');const o=opt('sr');const R=[.42];const X=(t)=>40+t*540,Y=(v)=>125-v*90;let d='';
+ for(let i=0;i<=600;i++){const t=i/600;d+=(i?'L':'M')+X(t).toFixed(1)+','+Y(volt(t,o,R)).toFixed(1)}
+ let dots='';for(let k=0;k<=100;k++){const t=k/100;dots+='<circle cx="'+X(t).toFixed(1)+'" cy="'+Y(volt(t,o,R)).toFixed(1)+'" r="2.3" fill="var(--red)"/>'}
+ svg.innerHTML='<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-opacity=".35" stroke-width="1.5"/>'+dots+
+ '<path d="M40 150V158H580V150" fill="none" stroke="var(--ink)"/><text x="310" y="152" font-size="13" text-anchor="middle" dy="-4">1 second = 100 samples</text>'+
+ '<text x="400" y="34" font-size="13" fill="var(--red)" font-weight="600">each dot = one number (mV)</text>'}
+
+/* class bars */
+{const C=[['NORM',9514],['MI',5469],['STTC',5235],['CD',4898],['HYP',2649]];const N=21799;
+ $('#clsbars').innerHTML=C.map(([k,v])=>'<div class="bar"><b>'+k+'</b><div class="tr"><div class="fill" style="width:'+(v/9514*100).toFixed(1)+'%"></div></div><span class="v">'+v.toLocaleString('en-US')+' · '+Math.round(v/N*100)+'%</span></div>').join('')}
+
+/* checklist */
+{const L=[['NORM',.04,0],['MI',.91,1],['STTC',.22,0],['CD',.78,1],['HYP',.09,0]];
+ $('#chk').innerHTML=L.map(([k,p,on])=>'<div><span class="box'+(on?' on':'')+'"></span><b>'+k+'</b><span class="pb"><i style="width:'+p*100+'%"></i></span><span class="n" style="text-align:right">'+p.toFixed(2)+'</span></div>').join('')+'<p style="font-size:14px;color:var(--mute);margin:4px 0 0">Example: an old infarct plus a bundle branch block → two boxes ticked.</p>'}
+
+/* track cards */
+function cards(el,list,lo,hi){el.innerHTML=list.map((c)=>'<div class="card"><span class="tag'+(c.b?' b':'')+'">'+c.k+'</span><h4>'+c.n+'</h4><div class="mini-wrap"><svg class="mini" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="'+c.n+' sketch"><path class="trace" d="'+pathFor(opt(c.id),{W:300,H:80,dur:3.2,lo,hi})+'"/></svg></div><p>'+c.d+'</p></div>').join('')}
+cards($('#trackA'),[
+ {k:'NORM',id:'norm',n:'Normal ECG',d:'Regular P-QRS-T, every interval in range.'},
+ {k:'MI',id:'mi',n:'Myocardial infarction',d:'Heart attack, new or old: deep wide Q waves, ST raised or T flipped in the leads facing the damage.'},
+ {k:'STTC',id:'sttc',n:'ST/T change',d:'ST pushed down and/or T wave inverted: often reduced blood flow, drugs or salts.'},
+ {k:'CD',id:'cd',n:'Conduction disturbance',d:'The wiring is blocked or slow, e.g. bundle branch block: wide, notched QRS (≥ 0.12 s).'},
+ {k:'HYP',id:'hyp',n:'Hypertrophy',d:'Thick heart wall: very tall R and deep S waves (high voltage).'}],-1.15,2.15);
+cards($('#trackB'),[
+ {k:'SR',b:1,id:'sr',n:'Sinus rhythm',d:'Every beat starts in the SA node: P before each QRS, regular, 60–100 bpm.'},
+ {k:'AFIB',b:1,id:'afib',n:'Atrial fibrillation',d:'Atria quiver: no P waves, wavy baseline, RR “irregularly irregular”.'},
+ {k:'STACH',b:1,id:'stach',n:'Sinus tachycardia',d:'Normal sinus beats, faster than 100 bpm.'},
+ {k:'SBRAD',b:1,id:'sbrad',n:'Sinus bradycardia',d:'Normal sinus beats, slower than 60 bpm.'},
+ {k:'SARRH',b:1,id:'sarrh',n:'Sinus arrhythmia',d:'Sinus beats, but RR stretches and shrinks smoothly (often with breathing).'}],-.55,1.3);
+
+/* threshold / F1 widget */
+{const P=[.95,.88,.81,.66,.52,.34],Nn=[.71,.45,.3,.22,.15,.08,.04,.12];const box=$('#thr');
+ box.innerHTML=P.map((s)=>'<span class="dot pos" style="left:'+(4+s*92)+'%"></span>').join('')+Nn.map((s)=>'<span class="dot neg" style="left:'+(4+s*92)+'%"></span>').join('')+'<span class="line" id="thl"></span><span class="ax" style="left:4%">0</span><span class="ax" style="right:3%">1</span>';
+ let pairs=0,win=0;for(const a of P)for(const b of Nn){pairs++;if(a>b)win++}const auc=win/pairs;
+ const th=$('#th');const upd=()=>{const t=+th.value;$('#th-out').textContent=t.toFixed(2);$('#thl').style.left=(4+t*92)+'%';
+  const tp=P.filter((s)=>s>=t).length,fn=P.length-tp,fp=Nn.filter((s)=>s>=t).length;const pr=tp+fp?tp/(tp+fp):0,re=tp/P.length,f1=pr+re?2*pr*re/(pr+re):0;
+  $('#f1-out').innerHTML='TP <b>'+tp+'</b> · FP <b>'+fp+'</b> · FN <b>'+fn+'</b><br>precision '+pr.toFixed(2)+' · recall '+re.toFixed(2)+' · <b style="color:var(--red)">F1 '+f1.toFixed(2)+'</b><br><span style="color:var(--mute);font-size:14px">AUROC of these 14 scores = '+auc.toFixed(2)+' (does not change with the threshold)</span>'};
+ th.addEventListener('input',upd);upd()}
+
+/* use cases */
+{const I={
+ watch:'<rect x="9" y="7" width="22" height="26" rx="6"/><path d="M13 7V2h14v5M13 33v5h14v-5M12 21h4l2-5 3 9 2-4h5"/>',
+ hand:'<rect x="5" y="12" width="30" height="16" rx="4"/><circle cx="13" cy="20" r="3"/><circle cx="27" cy="20" r="3"/>',
+ patch:'<rect x="4" y="10" width="32" height="20" rx="10"/><path d="M10 20h5l2-5 3 10 2-5h8"/>',
+ amb:'<path d="M3 28V14h20l7 7h7v7z"/><circle cx="11" cy="30" r="3"/><circle cx="29" cy="30" r="3"/><path d="M11 17v6M8 20h6"/>',
+ rural:'<path d="M4 34l8-12 6 8 6-10 12 14zM28 4v12M23 8a7 7 0 0 1 10 0M20 5a11 11 0 0 1 16 0"/>',
+ hosp:'<rect x="6" y="8" width="28" height="28"/><path d="M20 13v10M15 18h10M6 36h28"/>'};
+ const C=[['watch','Smartwatches','Apple Watch ECG app: single-lead (like lead I), sorts AFib vs sinus rhythm; FDA De Novo Sept 2018, adults 22+.'],
+ ['hand','Handheld single-lead','KardiaMobile (AliveCor): FDA-cleared for AFib, plus bradycardia and tachycardia (Apr 2019). A 6-lead version, KardiaMobile 6L, followed in May 2019 (approx.).'],
+ ['patch','Holter and patch monitors','Record every beat for a day to about two weeks (approx.); AI pre-scans hundreds of thousands of beats so a technician checks only flagged parts.'],
+ ['amb','Ambulance triage','Paramedics record a 12-lead ECG on scene; an instant reading tells the team to head for a cath lab when a heart attack is suspected.'],
+ ['rural','Rural remote monitoring','Few cardiologists far from big cities: an on-device screen flags abnormal ECGs and sends only those for expert review, even with poor coverage.'],
+ ['hosp','Hospital triage queue','Hundreds of ECGs a day: sort the queue so likely-abnormal ones reach a cardiologist first.']];
+ $('#cases-grid').innerHTML=C.map(([i,h,p])=>'<div class="card"><svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="var(--red)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+I[i]+'</svg><h4>'+h+'</h4><p>'+p+'</p></div>').join('')}
+
+/* kernel slider */
+{const svg=$('#kern'),pos=$('#kpos');const o=opt('sr',{rr:[.8]});const R=beatTimes(o,2.4,.3);const N=240;const s=[];for(let i=0;i<N;i++)s.push(volt(i/100,o,R));
+ const k=[-1,-1,0,1,2,1,0,-1,-1];const out=[];for(let i=0;i<=N-9;i++){let a=0;for(let j=0;j<9;j++)a+=k[j]*s[i+j];out.push(a)}
+ const mx=Math.max(...out.map(Math.abs));const X=(i)=>20+i*(560/N);const Y1=(v)=>100-(v+.4)/1.6*86;const Y2=(v)=>185-v/mx*40;
+ const sig=s.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y1(v).toFixed(1)).join('');
+ const draw=()=>{const p=+pos.value;const op=out.slice(0,p+1).map((v,i)=>(i?'L':'M')+X(i+4).toFixed(1)+','+Y2(v).toFixed(1)).join('');
+  svg.innerHTML='<text x="20" y="14" font-size="12" font-weight="600">input signal</text><path d="'+sig+'" fill="none" stroke="var(--ink)" stroke-width="1.6"/>'+
+  '<rect x="'+X(p).toFixed(1)+'" y="10" width="'+(9*560/N).toFixed(1)+'" height="96" fill="var(--blue)" fill-opacity=".18" stroke="var(--blue)" stroke-width="2"/>'+
+  '<text x="20" y="136" font-size="12" font-weight="600">convolution output</text><path d="M20 185H580" stroke="var(--mute)" stroke-dasharray="3 4"/>'+
+  '<path d="'+op+'" fill="none" stroke="var(--blue)" stroke-width="2"/><circle cx="'+X(p+4).toFixed(1)+'" cy="'+Y2(out[p]).toFixed(1)+'" r="4.5" fill="var(--red)"/>';
+  $('#kval').textContent=out[p].toFixed(2)};
+ pos.addEventListener('input',draw);draw()}
+
+/* architectures */
+{const A=[['1D CNN','Stack of convolutions + pooling. Small, fast: our student.','<path d="M4 30h8v-14h8v14h8v-20h8v20"/>'],
+ ['ResNet-1D / xresnet1d','CNN with skip connections so very deep nets still train. Top of the PTB-XL benchmark.','<path d="M4 28h32M10 28v-10h20v10M8 14 Q20 2 32 14"/>'],
+ ['InceptionTime','Parallel kernels of several lengths (short and long patterns at once).','<path d="M4 20h6M10 20l8-10h14M10 20h22M10 20l8 10h14M32 10v20"/>'],
+ ['LSTM','Recurrent: reads the signal step by step and keeps a memory. Good, but slow on MCUs.','<rect x="12" y="12" width="16" height="16" rx="3"/><path d="M4 20h8M28 20h8M20 12V6h-10v6"/>'],
+ ['Transformer','Self-attention: every time step looks at every other. Strong with lots of data; heavy for 512 KB.','<circle cx="8" cy="10" r="3"/><circle cx="8" cy="30" r="3"/><circle cx="32" cy="10" r="3"/><circle cx="32" cy="30" r="3"/><path d="M11 10h18M11 30h18M10 12l20 16M10 28l20-16"/>']];
+ $('#arch-grid').innerHTML=A.map(([h,p,g])=>'<div class="card"><svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+g+'</svg><h4>'+h+'</h4><p>'+p+'</p></div>').join('')}
+
+/* benchmark dot plot */
+{const B=[['resnet1d_wang',.930,.946],['xresnet1d101',.928,.957],['lstm',.927,.953],['fcn_wang',.925,.931],['inception1d',.921,.953],['lstm_bidir',.921,.949],['Wavelet+NN',.874,.890]];
+ const P=(v)=>((v-.86)/.11*100).toFixed(1);
+ $('#bench').innerHTML='<div class="dp" style="color:var(--mute);font-size:13px"><span>model</span><span></span><span class="n">super</span><span class="n">rhythm</span></div>'+B.map(([m,a,b])=>'<div class="dp"><span><code>'+esc(m)+'</code></span><span class="tk"><i style="left:'+P(b)+'%;background:var(--blue)"></i><i style="left:'+P(a)+'%;background:var(--red)"></i></span><span class="n">'+a.toFixed(3)+'</span><span class="n">'+b.toFixed(3)+'</span></div>').join('')}
+
+/* distillation bars */
+{const D=[['MI',1,.85],['CD',0,.35],['STTC',0,.2],['HYP',0,.1],['NORM',0,.05]];
+ $('#distbars').innerHTML=D.map(([k,h,s])=>'<div style="display:grid;grid-template-columns:3.6em minmax(0,1fr) 2.6em;gap:8px;align-items:center;margin:6px 0;font-size:14px"><b>'+k+'</b><span style="display:grid;gap:3px"><span class="pb"><i style="width:'+h*100+'%;background:var(--mute)"></i></span><span class="pb"><i style="width:'+s*100+'%;background:var(--blue)"></i></span></span><span class="n" style="text-align:right">'+s.toFixed(2)+'</span></div>').join('')}
+
+/* lead dropout figure */
+{const svg=$('#leads');const o=opt('sr',{rr:[.8]});const R=beatTimes(o,3,.3);
+ const L=[['I',{r:.7,s:-.15,t:.2}],['II',{}],['III',{r:.4,t:.12}],['aVR',{r:-.9,s:.15,t:-.25,p:-.1,q:.05}],['aVL',{r:.3,t:.1}],['aVF',{r:.75,t:.2}],['V1',{r:.25,s:-.9,t:.1,q:0}],['V2',{r:.5,s:-1.1,t:.4}],['V3',{r:.8,s:-.7,t:.45}],['V4',{r:1.3,s:-.4,t:.45}],['V5',{r:1.2,s:-.2,t:.35}],['V6',{r:.9,s:-.1,t:.3}]];
+ const drop={III:1,aVL:1,V2:1};let h='';
+ L.forEach(([n,m],i)=>{const y0=i*26;h+='<text x="6" y="'+(y0+17)+'" font-size="12" font-weight="600"'+(drop[n]?' fill="var(--mute)"':'')+'>'+n+'</text>';
+  if(drop[n]){h+='<path d="M56 '+(y0+13)+'H596" stroke="var(--mute)" stroke-dasharray="5 4"/><text x="590" y="'+(y0+10)+'" font-size="11" text-anchor="end" fill="var(--mute)">dropped</text>'}
+  else{const d=pathFor(Object.assign({},o,m),{W:540,H:24,y0:y0,dur:3,lo:-1.2,hi:1.4,R,noise:n==='V5'?.35:0,wander:n==='V5'?.25:0});h+='<path transform="translate(56,0)" d="'+d+'" fill="none" stroke="'+(n==='V5'?'var(--red)':'var(--ink)')+'" stroke-width="1.3"/>'}});
+ svg.innerHTML=h}
+
+/* quantization */
+{const qi=$('#qin'),svg=$('#qsvg');const sc=4/255,zp=0;
+ const upd=()=>{let x=parseFloat(qi.value);if(!isFinite(x))x=0;x=Math.max(-2,Math.min(2,x));const q=Math.max(-128,Math.min(127,Math.round(x/sc)+zp));const back=(q-zp)*sc;
+  const X=(v)=>20+(v+2)/4*280;
+  svg.innerHTML='<line x1="20" y1="30" x2="300" y2="30" stroke="var(--ink)" stroke-width="2"/><line x1="20" y1="80" x2="300" y2="80" stroke="var(--cu)" stroke-width="2"/>'+
+  '<text x="20" y="18" font-size="11">−2.0</text><text x="300" y="18" font-size="11" text-anchor="end">+2.0 mV (float32)</text>'+
+  '<text x="20" y="102" font-size="11">−128</text><text x="300" y="102" font-size="11" text-anchor="end">127 (int8)</text>'+
+  '<line x1="'+X(x).toFixed(1)+'" y1="30" x2="'+X(back).toFixed(1)+'" y2="80" stroke="var(--red)" stroke-width="2"/>'+
+  '<circle cx="'+X(x).toFixed(1)+'" cy="30" r="6" fill="var(--red)"/><circle cx="'+X(back).toFixed(1)+'" cy="80" r="6" fill="var(--cu)"/>'+
+  '<text x="'+Math.min(250,Math.max(40,X(x))).toFixed(1)+'" y="54" font-size="12" font-weight="700" text-anchor="middle" fill="var(--red)" dx="34">q = '+q+'</text>';
+  $('#qout').innerHTML='q = round('+x.toFixed(2)+' / '+sc.toFixed(4)+') + 0 = <b>'+q+'</b> → back to '+back.toFixed(4)+' mV · error '+Math.abs(back-x).toFixed(4)+' mV'};
+ qi.addEventListener('input',upd);upd()}
+
+/* timeline */
+{const T=[['2018','Apple Watch ECG app (FDA De Novo)','Sept 2018: single-lead, AFib vs sinus rhythm, over the counter, adults 22+.'],
+ ['2019','KardiaMobile adds brady + tachy detection','Two FDA 510(k) clearances (Apr 2019) on top of AFib; 6-lead KardiaMobile 6L in May 2019 (approx.).'],
+ ['2020','PTB-XL published','Wagner et al., Scientific Data: 21,799 open 12-lead ECGs with cardiologist labels (now v1.0.3 on PhysioNet).'],
+ ['2020','PhysioNet/CinC Challenge: 12-lead classification','43,101 training recordings from 6 sources, PTB-XL included; multi-label outputs with confidence scores.'],
+ ['2021','Challenge “Will Two Do?”','Same task with 12, 6, 4, 3 and 2 leads; over 100,000 recordings. Fewer leads can still work.'],
+ ['2021','PTB-XL deep-learning benchmark','Strodthoff et al., IEEE JBHI: ResNet/Inception CNNs best, superdiagnostic macro AUROC ≈ 0.93.'],
+ ['2024','TinyML: a transformer on a microcontroller','Busia et al.: ~6 K parameters, int8, 98.97% on 5 MIT-BIH beat classes, 4.28 ms and 0.09 mJ per inference (GAP9 MCU).'],
+ ['2024','ECG foundation models','ECG-FM: open weights, self-supervised on ~1.5 M ECGs. HuBERT-ECG: ~9.1 M ECGs (preprint, approx.).'],
+ ['2025','Foundation-model reality check','8 ECG FMs vs supervised baselines on 26 tasks: only 3 consistently better for adult ECG reading (ICLR 2026).'],
+ ['2026','TinyML ECG on ESP32-S3','ArrythML: int8 autoencoder with TFLite Micro on ESP32-S3, ≈180 KB model, 9 ms per inference.'],
+ ['2026','ARC’26 ECGDetect-AI finals','17 December 2026, Algeria. That is us.']];
+ $('#tl').innerHTML=T.map(([y,h,p])=>'<li><span class="yr">'+y+'</span><div><h4>'+h+'</h4><p>'+p+'</p></div></li>').join('')}
+}
+</script>
+</body>
+</html>
