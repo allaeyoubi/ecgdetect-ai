@@ -14,7 +14,7 @@ Steps
   4. On fold 9: p = (1 - w) * p_CNN + w * p_RR, with w and the threshold chosen per class
      (same kind of tuning as the thresholds). Fold 10 labels are never read.
 
-Usage: python src/rr_model.py [--cnn outputs/baseline]
+Usage: python src/rr_model.py [--cnn outputs/baseline] [--out outputs/b1]
 """
 import argparse
 import json
@@ -107,7 +107,10 @@ def build_features(X, ids):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnn", default="outputs/baseline", help="folder with the CNN's fold-9 val_probs.npy")
+    ap.add_argument("--out", default="outputs/b1", help="where to save the blend results")
     args = ap.parse_args()
+    res = ROOT / args.out
+    res.mkdir(parents=True, exist_ok=True)
 
     X, meta = load_cached()
     F = build_features(X, meta.index)
@@ -122,7 +125,7 @@ def main():
                                              validation_fraction=0.15, random_state=0)
         clf.fit(F.values[tr], ytr[:, k])  # validation split comes from folds 1-8 only
         p_rr[:, k] = clf.predict_proba(F.values[va])[:, 1]
-    np.save(OUT / "val_probs_rr.npy", p_rr)
+    np.save(res / "val_probs_rr.npy", p_rr)
 
     p_cnn = np.load(ROOT / args.cnn / "val_probs.npy")[:, 5:]  # columns 5-9 = Track B
     grid = np.round(np.arange(0, 1.01, 0.1), 1)
@@ -146,8 +149,8 @@ def main():
     print("\nblend weight of the RR model per class:", dict(zip(TRACK_B, best_w)))
     json.dump({"f1": table.round(4).to_dict(orient="index"), "rr_weight": dict(zip(TRACK_B, best_w)),
                "thresholds": dict(zip(TRACK_B, tune_thresholds(yva, p_mix).tolist()))},
-              open(OUT / "metrics.json", "w"), indent=2)
-    print(f"saved {(OUT / 'metrics.json').relative_to(ROOT)}")
+              open(res / "metrics.json", "w"), indent=2)
+    print(f"saved {(res / 'metrics.json').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
