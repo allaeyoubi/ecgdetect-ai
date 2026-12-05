@@ -19,6 +19,35 @@ The same two tasks also run on an **ESP32-S3** microcontroller with int8 models 
 
 Fold 10 is used once, for the final report. Its labels never tune anything.
 
+## Use the trained model (no training needed)
+
+1. Follow **Setup** below (install, download PTB-XL, run `src/data.py`).
+2. Download `ecgdetect-ai-models-v1.0.zip` from the [Releases page](https://github.com/allaeyoubi/ecgdetect-ai/releases)
+   and unzip it into the project so that you have a `models/` folder (7.4 MB: 3 CNNs in float16 + 5 RR models).
+3. Run:
+
+```bash
+uv run python src/predict.py --ids 1 3835                  # PTB-XL ECGs by ecg_id, printed on screen
+uv run python src/predict.py --wfdb path/to/record         # any 12-lead WFDB record (100 or 500 Hz)
+uv run python src/predict.py --ids-file test_list.csv --out-a trackA.csv --out-b trackB.csv   # submission CSVs
+uv run python src/predict.py --fold 9                      # whole validation fold + its score
+```
+
+Example output:
+
+```
+ECG 3835
+  Diagnosis (Track A): CD 0.95 · MI 0.39 · STTC 0.15 · HYP 0.03 · NORM 0.00
+  Rhythm    (Track B): AFIB 0.94 · SARRH 0.06 · SR 0.03 · SBRAD 0.00 · STACH 0.00
+  Rhythm found: atrial fibrillation
+  Diagnoses above 0.5: conduction disturbance
+```
+
+Track B probabilities are shifted so that **0.5 = the per-rhythm threshold chosen on fold 9** (the order of ECGs does not
+change). `--fold 9` reproduces Track A macro AUROC 0.937 and Track B macro F1 0.822 from the packaged models.
+
+> Research and competition use only. This model is **not a medical device** and must not be used to diagnose patients.
+
 ## How it works
 
 1. **1D CNN** (`src/train_baseline.py`): 4 conv blocks (two 1D convolutions each, kernel 7, batch norm, ReLU),
@@ -61,8 +90,10 @@ uv run python src/data.py          # extracts 100 Hz records, builds labels -> d
 | Ensemble | `uv run python src/ensemble.py --runs outputs/b2/w48_s0 outputs/b2/w48_s1 outputs/b2/w48_s2 --out outputs/b2/ensemble3` | seconds |
 | RR model + blend | `uv run python src/rr_model.py --cnn outputs/b2/ensemble3 --out outputs/b2/rr_ensemble3` | ~2 min |
 
+| Save the RR models + package everything | `uv run python src/rr_model.py --cnn outputs/b2/ensemble3 --out outputs/final --save` then `uv run python src/export_models.py --cnn-runs outputs/b2/w48_s0 outputs/b2/w48_s1 outputs/b2/w48_s2 --rr outputs/final --out models` | ~2 min |
+
 Each step prints its fold-9 scores and saves them in `metrics.json` inside its output folder.
-The script that writes the two submission CSVs is added once the official test list is published.
+The submission CSVs are written by `src/predict.py --ids-file <official test list> --out-a ... --out-b ...`.
 
 ## ESP32-S3 demo (optional)
 

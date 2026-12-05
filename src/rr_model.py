@@ -22,6 +22,7 @@ import os
 import sys
 import time
 
+import joblib
 import numpy as np
 import pandas as pd
 from scipy.signal import butter, filtfilt, find_peaks
@@ -74,6 +75,7 @@ def features(x):
         "rr_slope": np.polyfit(np.arange(len(rr)), rr, 1)[0] / m,
     })
     if len(rr) >= 4:
+        np.seterr(invalid="ignore", divide="ignore")  # constant series -> NaN correlation, handled as missing
         f["ac1_rr"] = np.corrcoef(rr[:-1], rr[1:])[0, 1] if rr.std() > 1e-6 else 1.0
         f["ac1_drr"] = np.corrcoef(d[:-1], d[1:])[0, 1] if d.std() > 1e-6 else 0.0
         f["turning"] = np.mean((d[:-1] * d[1:]) < 0)  # random gaps ~0.67, smooth waves lower
@@ -108,6 +110,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnn", default="outputs/baseline", help="folder with the CNN's fold-9 val_probs.npy")
     ap.add_argument("--out", default="outputs/b1", help="where to save the blend results")
+    ap.add_argument("--save", action="store_true", help="also save the 5 fitted models (rr_<class>.joblib) in --out")
     args = ap.parse_args()
     res = ROOT / args.out
     res.mkdir(parents=True, exist_ok=True)
@@ -125,6 +128,8 @@ def main():
                                              validation_fraction=0.15, random_state=0)
         clf.fit(F.values[tr], ytr[:, k])  # validation split comes from folds 1-8 only
         p_rr[:, k] = clf.predict_proba(F.values[va])[:, 1]
+        if args.save:
+            joblib.dump(clf, res / f"rr_{c}.joblib")
     np.save(res / "val_probs_rr.npy", p_rr)
 
     p_cnn = np.load(ROOT / args.cnn / "val_probs.npy")[:, 5:]  # columns 5-9 = Track B
@@ -147,7 +152,8 @@ def main():
     print("\nFold 9, Track B F1 (thresholds tuned on fold 9):")
     print(table.round(3).to_string())
     print("\nblend weight of the RR model per class:", dict(zip(TRACK_B, best_w)))
-    json.dump({"f1": table.round(4).to_dict(orient="index"), "rr_weight": dict(zip(TRACK_B, best_w)),
+    json.dump({"cnn": args.cnn, "features": list(F.columns),
+               "f1": table.round(4).to_dict(orient="index"), "rr_weight": dict(zip(TRACK_B, best_w)),
                "thresholds": dict(zip(TRACK_B, tune_thresholds(yva, p_mix).tolist()))},
               open(res / "metrics.json", "w"), indent=2)
     print(f"saved {(res / 'metrics.json').relative_to(ROOT)}")
